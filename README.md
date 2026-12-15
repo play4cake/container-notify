@@ -1,0 +1,346 @@
+<p align="center"><img src="docs/banner.png" alt="container-notify" width="100%"></p>
+
+<p align="center"><a href="#english">🇬🇧 English</a> · <a href="#russian">🇷🇺 Русский</a></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Podman-ready-892CA0?logo=podman&logoColor=white" alt="Podman">
+  <img src="https://img.shields.io/badge/Telegram-messages-26A5E4?logo=telegram&logoColor=white" alt="Telegram">
+  <img src="https://img.shields.io/badge/systemd-service-30d475?logo=linux&logoColor=white" alt="systemd">
+  <img src="https://img.shields.io/badge/bash-5+-4EAA25?logo=gnubash&logoColor=white" alt="bash 5+">
+  <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT">
+</p>
+
+<a id="contents"></a>
+
+## 📖 Contents · Содержание
+
+| 🇬🇧 English | 🇷🇺 Русский |
+| --- | --- |
+| [🔔 container-notify](#english) | [🔔 container-notify](#russian) |
+| [✨ What it tells you](#en-what-it-tells) | [✨ О чём пишет](#ru-what-it-tells) |
+| [📦 What you need](#en-what-you-need) | [📦 Что нужно](#ru-what-you-need) |
+| [🤖 1. Make a bot](#en-make-a-bot) | [🤖 1. Сделать бота](#ru-make-a-bot) |
+| [🚀 2. Install](#en-install) | [🚀 2. Установить](#ru-install) |
+| [🐳 With Docker](#en-docker) | [🐳 С Docker](#ru-docker) |
+| [🦭 With Podman](#en-podman) | [🦭 С Podman](#ru-podman) |
+| [⚙️ Settings](#en-settings) | [⚙️ Настройки](#ru-settings) |
+| [🛠️ Commands](#en-commands) | [🛠️ Команды](#ru-commands) |
+| [🔒 Safety](#en-safety) | [🔒 Безопасность](#ru-safety) |
+| [🧹 Update and remove](#en-remove) | [🧹 Обновить и удалить](#ru-remove) |
+| [❓ Problems](#en-problems) | [❓ Если что-то не так](#ru-problems) |
+| [📄 License](#en-license) | [📄 Лицензия](#ru-license) |
+
+<a id="english"></a>
+
+# 🔔 container-notify
+
+A container crashed at night, and you find out in the morning? This small script writes to your Telegram right away. It also tells you when a newer image is out.
+
+It is one bash script and a systemd service. It works with **Docker** and **Podman**, opens no ports and needs no dashboard.
+
+<p align="center"><img src="docs/example-en.png" alt="Example messages" width="70%"></p>
+
+<a id="en-what-it-tells"></a>
+## ✨ What it tells you
+
+| Message | Sound |
+|---|---|
+| ▶️ started · 🔄 restarted · ⏹ stopped | silent |
+| 💀 crashed · ♻️ crashed and restarted | 🔊 |
+| 🤒 unhealthy | 🔊 |
+| 💚 healthy again | silent |
+| 🧨 out of memory | 🔊 |
+| ⚠️ keeps restarting: one message, then 30 minutes of silence about this container, then again if it is still broken | 🔊 |
+| ❌ a Quadlet unit failed and systemd gave up (Podman) | 🔊 |
+| 🆕 newer images, once a day, only when the list changes | silent |
+
+Events within 10 seconds go in one message. A reboot of the host gives you one or two messages and not twenty. Every message is signed with the host name, so one bot can serve all your servers.
+
+<a id="en-what-you-need"></a>
+## 📦 What you need
+
+- Linux with systemd and bash 5
+- Docker or Podman (rootful containers)
+- `jq` and `curl`: the installer adds them with `apt` or `dnf` if they are missing
+- for new image checks with Docker: the `docker buildx` plugin (it usually comes with Docker)
+
+<a id="en-make-a-bot"></a>
+## 🤖 1. Make a bot
+
+1. Write `/newbot` to [@BotFather](https://t.me/BotFather) and copy the token.
+2. Write anything to your new bot, or add it to a group.
+3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser. Your chat ID is in `chat.id`. Groups have a negative number.
+
+> 🔑 The token is a password for your bot. Don't post it and don't commit it.
+
+<a id="en-install"></a>
+## 🚀 2. Install
+
+```sh
+git clone https://github.com/play4cake/container-notify.git
+cd container-notify
+sudo ./install.sh
+```
+
+The installer asks for the token, the chat ID, a name for this host and the language (`en` or `ru`). Then it sends a test message. The settings go to `/etc/container-notify.env`, only root can read it.
+
+No questions, for scripts: put the file there first.
+
+```sh
+sudo install -m 600 container-notify.env.example /etc/container-notify.env
+sudo nano /etc/container-notify.env
+sudo ./install.sh
+```
+
+<a id="en-docker"></a>
+## 🐳 With Docker
+
+It works right after the install. Once a day it compares your running containers with the registry and writes 🆕 if there is something newer. It never updates anything by itself:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Containers pinned by digest and local builds are skipped.
+
+<a id="en-podman"></a>
+## 🦭 With Podman
+
+Events work for all rootful containers. New image checks use `podman auto-update`, so they cover containers that run as systemd units and have `AutoUpdate=registry` in the Quadlet file.
+
+```sh
+sudo container-notify update     # update now, with a report: ✅ updated, ↩️ rolled back, ❌ failed
+```
+
+Want it every day at 07:00?
+
+```sh
+sudo ./install.sh --auto-update
+```
+
+Changed your mind? `sudo ./install.sh --no-auto-update` puts it back. Without `--auto-update` the installer does not touch your `podman-auto-update` at all. If you want a backup before each update, set `PRE_UPDATE_HOOK`: when the command fails, the update does not start.
+
+<a id="en-settings"></a>
+## ⚙️ Settings
+
+Everything is in `/etc/container-notify.env`. After a change: `sudo systemctl restart container-notify-events`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `TG_BOT_TOKEN`, `TG_CHAT_ID` | | your bot and chat |
+| `HOST_LABEL` | host name | signature under each message |
+| `UI_LANG` | `en` | `en` or `ru` |
+| `QUIET_STARTS` | `0` | `1` = only problems, no normal starts and stops |
+| `IGNORE_REGEX` | | containers to ignore, for example `'^(test-\|tmp-)'` |
+| `BATCH_SECONDS` | `10` | events within this time go in one message |
+| `DEFER_SECONDS` | `30` | how long to wait for a restart before "stopped" |
+| `FLAP_MAX`, `FLAP_WINDOW`, `FLAP_MUTE` | `5`, `600`, `1800` | more than 5 restarts in 10 minutes = 30 minutes of silence |
+| `REMIND_DAYS` | `7` | repeat the same list of new images after this many days |
+| `TG_THREAD_ID` | | topic in a group with topics |
+| `TG_API_URL` | Telegram | your own Bot API server |
+| `ENGINE` | chosen by the installer | `docker` or `podman`, one per host |
+| `PRE_UPDATE_HOOK` | | command before `container-notify update` |
+
+<a id="en-commands"></a>
+## 🛠️ Commands
+
+```sh
+sudo container-notify test              # test message
+sudo container-notify check-updates     # look for new images now
+sudo container-notify update            # Podman only
+journalctl -u container-notify-events -f
+systemctl list-timers container-notify-updates
+```
+
+<a id="en-safety"></a>
+## 🔒 Safety
+
+- **It runs as root.** It has to: the events of rootful containers and `podman auto-update` need it. That is why it is a short script you can read in a few minutes.
+- **No open ports, no Docker socket given to a container.** A container with the socket is the same root, only harder to see.
+- The settings file has mode `600`. The token goes to `curl` through stdin, so it is not in the process list.
+- Messages have container names, image names and the host name. They go only to your Telegram chat.
+- The settings file is read by bash as code, so never let other users write to it.
+
+<a id="en-remove"></a>
+## 🧹 Update and remove
+
+```sh
+git pull && sudo ./install.sh     # update, your settings stay
+sudo ./install.sh --uninstall     # remove, only /etc/container-notify.env stays
+```
+
+<a id="en-problems"></a>
+## ❓ Problems
+
+- 📭 **No messages.** Run `sudo container-notify test`. The error shows why: `HTTP 401` is a wrong token, `400` is a wrong chat ID, `000` is no connection to Telegram. You must write to the bot first, bots can't start a chat.
+- 🔁 **The engine is wrong.** With both Docker and Podman on one host only one is watched, Docker if it runs. Set `ENGINE=podman` to change it.
+- 🆕 **No messages about new images.** With Podman check `AutoUpdate=registry`. With Docker check that `docker buildx version` works.
+- 🤫 **Too many messages.** Set `QUIET_STARTS=1` or add names to `IGNORE_REGEX`.
+
+Found a bug? Open an [issue](https://github.com/play4cake/container-notify/issues), but remove tokens and private names from the logs.
+
+<a id="en-license"></a>
+## 📄 License
+
+[MIT](LICENSE).
+
+<p align="right"><a href="#contents">⬆️ Contents</a></p>
+
+---
+
+<a id="russian"></a>
+
+# 🔔 container-notify
+
+Контейнер упал ночью, а вы узнали об этом утром? Этот маленький скрипт сразу пишет вам в Telegram. Ещё он сообщает, когда выходит новый образ.
+
+Это один bash-скрипт и служба systemd. Он работает с **Docker** и **Podman**, не открывает портов, и панель управления ему не нужна.
+
+<p align="center"><img src="docs/example-ru.png" alt="Пример сообщений" width="70%"></p>
+
+<a id="ru-what-it-tells"></a>
+## ✨ О чём пишет
+
+| Сообщение | Звук |
+|---|---|
+| ▶️ запущен · 🔄 перезапущен · ⏹ остановлен | тихо |
+| 💀 упал · ♻️ упал и перезапущен | 🔊 |
+| 🤒 unhealthy | 🔊 |
+| 💚 снова healthy | тихо |
+| 🧨 закончилась память (OOM) | 🔊 |
+| ⚠️ постоянно перезапускается: одно сообщение, потом 30 минут тишины об этом контейнере, и снова, если он так и не ожил | 🔊 |
+| ❌ Quadlet-юнит упал, и systemd бросил попытки (Podman) | 🔊 |
+| 🆕 новые образы, раз в день и только если список изменился | тихо |
+
+События за 10 секунд приходят одним сообщением. Перезагрузка хоста даст одно-два сообщения, а не двадцать. Каждое сообщение подписано именем хоста, поэтому одного бота хватит на все серверы.
+
+<a id="ru-what-you-need"></a>
+## 📦 Что нужно
+
+- Linux с systemd и bash 5
+- Docker или Podman (контейнеры от root)
+- `jq` и `curl`: установщик сам поставит их через `apt` или `dnf`, если их нет
+- для проверки новых образов в Docker: плагин `docker buildx` (обычно идёт вместе с Docker)
+
+<a id="ru-make-a-bot"></a>
+## 🤖 1. Сделать бота
+
+1. Напишите `/newbot` боту [@BotFather](https://t.me/BotFather) и скопируйте токен.
+2. Напишите что угодно своему новому боту или добавьте его в группу.
+3. Откройте в браузере `https://api.telegram.org/bot<TOKEN>/getUpdates`. ID чата лежит в `chat.id`. У групп это отрицательное число.
+
+> 🔑 Токен это пароль от вашего бота. Никуда его не выкладывайте и не коммитьте.
+
+<a id="ru-install"></a>
+## 🚀 2. Установить
+
+```sh
+git clone https://github.com/play4cake/container-notify.git
+cd container-notify
+sudo ./install.sh
+```
+
+Установщик спросит токен, ID чата, имя этого хоста и язык (`en` или `ru`), а потом отправит тестовое сообщение. Настройки лягут в `/etc/container-notify.env`, прочитать его сможет только root.
+
+Без вопросов, для скриптов: сначала положите файл на место.
+
+```sh
+sudo install -m 600 container-notify.env.example /etc/container-notify.env
+sudo nano /etc/container-notify.env
+sudo ./install.sh
+```
+
+<a id="ru-docker"></a>
+## 🐳 С Docker
+
+Работает сразу после установки. Раз в день скрипт сравнивает запущенные контейнеры с реестром и пишет 🆕, если есть что-то новее. Сам он ничего не обновляет:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Контейнеры с закреплённым digest и локальные сборки пропускаются.
+
+<a id="ru-podman"></a>
+## 🦭 С Podman
+
+События приходят по всем контейнерам root. Новые образы проверяет `podman auto-update`, поэтому они видны для контейнеров, которые запущены как юниты systemd и имеют `AutoUpdate=registry` в Quadlet-файле.
+
+```sh
+sudo container-notify update     # обновить сейчас, с отчётом: ✅ обновлён, ↩️ откат, ❌ ошибка
+```
+
+Хотите каждый день в 07:00?
+
+```sh
+sudo ./install.sh --auto-update
+```
+
+Передумали? `sudo ./install.sh --no-auto-update` вернёт как было. Без `--auto-update` установщик вообще не трогает ваш `podman-auto-update`. Если перед обновлением нужен бэкап, задайте `PRE_UPDATE_HOOK`: если команда упадёт, обновление не начнётся.
+
+<a id="ru-settings"></a>
+## ⚙️ Настройки
+
+Всё лежит в `/etc/container-notify.env`. После правки: `sudo systemctl restart container-notify-events`.
+
+| Настройка | По умолчанию | Что делает |
+|---|---|---|
+| `TG_BOT_TOKEN`, `TG_CHAT_ID` | | ваш бот и чат |
+| `HOST_LABEL` | имя хоста | подпись под каждым сообщением |
+| `UI_LANG` | `en` | `en` или `ru` |
+| `QUIET_STARTS` | `0` | `1` = только проблемы, без обычных запусков и остановок |
+| `IGNORE_REGEX` | | о каких контейнерах молчать, например `'^(test-\|tmp-)'` |
+| `BATCH_SECONDS` | `10` | события за это время идут одним сообщением |
+| `DEFER_SECONDS` | `30` | сколько ждать перезапуска, прежде чем написать «остановлен» |
+| `FLAP_MAX`, `FLAP_WINDOW`, `FLAP_MUTE` | `5`, `600`, `1800` | больше 5 перезапусков за 10 минут = 30 минут тишины |
+| `REMIND_DAYS` | `7` | через сколько дней повторить тот же список образов |
+| `TG_THREAD_ID` | | тема в группе с темами |
+| `TG_API_URL` | Telegram | свой сервер Bot API |
+| `ENGINE` | выбирает установщик | `docker` или `podman`, один на хост |
+| `PRE_UPDATE_HOOK` | | команда перед `container-notify update` |
+
+<a id="ru-commands"></a>
+## 🛠️ Команды
+
+```sh
+sudo container-notify test              # тестовое сообщение
+sudo container-notify check-updates     # проверить новые образы сейчас
+sudo container-notify update            # только Podman
+journalctl -u container-notify-events -f
+systemctl list-timers container-notify-updates
+```
+
+<a id="ru-safety"></a>
+## 🔒 Безопасность
+
+- **Скрипт работает от root.** Иначе никак: это нужно для событий контейнеров root и для `podman auto-update`. Поэтому он короткий, его можно прочитать за несколько минут.
+- **Нет открытых портов, и сокет Docker не отдаётся контейнеру.** Контейнер с сокетом это тот же root, только менее заметный.
+- У файла настроек права `600`. Токен передаётся в `curl` через stdin, в списке процессов его не видно.
+- В сообщениях есть имена контейнеров, образов и хоста. Они уходят только в ваш чат Telegram.
+- Bash читает файл настроек как код, поэтому не давайте другим пользователям права на запись в него.
+
+<a id="ru-remove"></a>
+## 🧹 Обновить и удалить
+
+```sh
+git pull && sudo ./install.sh     # обновить, настройки останутся
+sudo ./install.sh --uninstall     # удалить, останется только /etc/container-notify.env
+```
+
+<a id="ru-problems"></a>
+## ❓ Если что-то не так
+
+- 📭 **Нет сообщений.** Запустите `sudo container-notify test`. Ошибка подскажет причину: `HTTP 401` это неверный токен, `400` неверный ID чата, `000` нет связи с Telegram. Первым боту должны написать вы, сам он чат начать не может.
+- 🔁 **Выбран не тот движок.** Если на хосте есть и Docker, и Podman, скрипт следит только за одним, за Docker, если он запущен. Поменять: `ENGINE=podman`.
+- 🆕 **Нет сообщений о новых образах.** С Podman проверьте `AutoUpdate=registry`. С Docker проверьте, что работает `docker buildx version`.
+- 🤫 **Слишком много сообщений.** Поставьте `QUIET_STARTS=1` или добавьте имена в `IGNORE_REGEX`.
+
+Нашли ошибку? Откройте [issue](https://github.com/play4cake/container-notify/issues), но уберите из логов токены и личные имена.
+
+<a id="ru-license"></a>
+## 📄 Лицензия
+
+[MIT](LICENSE).
+
+<p align="right"><a href="#contents">⬆️ К содержанию</a></p>

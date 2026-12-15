@@ -1,0 +1,391 @@
+#!/usr/bin/env bash
+# container-notify - Telegram messages about Docker and Podman containers.
+# Runs on the host as a systemd service, no container needed. Docs: README.md. License: MIT.
+set -uo pipefail
+# bash 5.2+: otherwise "&" in ${x//a/b} means "the matched text" and breaks HTML escaping
+shopt -u patsub_replacement 2>/dev/null || true
+{ export LC_ALL=C.UTF-8; } 2>/dev/null      # count letters and not bytes when a long text is cut
+
+VERSION="1.0.0"
+ENV_FILE="${CONTAINER_NOTIFY_ENV:-/etc/container-notify.env}"
+STATE_DIR="${CONTAINER_NOTIFY_STATE:-/var/lib/container-notify}"
+
+usage() {
+  cat <<EOF
+container-notify $VERSION - Telegram messages about Docker and Podman containers
+
+  container-notify events          listen to container events (the systemd service does this)
+  container-notify check-updates   look for newer images now (the timer does this once a day)
+  container-notify update          Podman only: podman auto-update with a report
+  container-notify test            send a test message
+  container-notify --version
+
+Settings: $ENV_FILE
+EOF
+}
+case "${1:-}" in
+  events|check-updates|update|test) ;;
+  -V|--version) echo "container-notify $VERSION"; exit 0 ;;
+  -h|--help)    usage; exit 0 ;;
+  *)            usage >&2; exit 2 ;;
+esac
+
+[[ -r "$ENV_FILE" ]] || { echo "can't read $ENV_FILE (are you root?)" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+: "${TG_BOT_TOKEN:?}" "${TG_CHAT_ID:?}"
+HOST_LABEL="${HOST_LABEL:-$(uname -n)}"
+for tool in jq curl; do command -v "$tool" >/dev/null || { echo "$tool is not installed" >&2; exit 1; }; done
+UI_LANG="${UI_LANG:-en}"
+TG_API_URL="${TG_API_URL:-https://api.telegram.org}"
+BATCH_SECONDS="${BATCH_SECONDS:-10}"
+DEFER_SECONDS="${DEFER_SECONDS:-30}"
+FLAP_MAX="${FLAP_MAX:-5}"
+FLAP_WINDOW="${FLAP_WINDOW:-600}"
+FLAP_MUTE="${FLAP_MUTE:-1800}"
+SCAN_SECONDS="${SCAN_SECONDS:-300}"
+QUIET_STARTS="${QUIET_STARTS:-0}"
+IGNORE_REGEX="${IGNORE_REGEX:-}"
+REMIND_DAYS="${REMIND_DAYS:-7}"
+mkdir -p "$STATE_DIR" || exit 1
+
+[[ "$1" == update ]] && ENGINE=podman          # "podman auto-update" exists only there
+if [[ -z "${ENGINE:-}" ]]; then
+  # "enabled" counts too: while Docker restarts, we must not switch to Podman
+  if command -v docker >/dev/null && { systemctl is-active --quiet docker.service || systemctl is-enabled --quiet docker.service; } 2>/dev/null; then ENGINE=docker
+  elif command -v podman >/dev/null; then ENGINE=podman
+  else ENGINE=docker; fi
+fi
+case "$ENGINE" in docker|podman) ;; *) echo "ENGINE: docker or podman" >&2; exit 1 ;; esac
+E="$ENGINE"
+command -v "$E" >/dev/null || { echo "$E is not installed" >&2; exit 1; }
+FOOTER="🖥 ${HOST_LABEL} · ${E}"
+
+t()   { if [[ "$UI_LANG" == ru ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }   # EN RU
+now() { printf '%(%s)T' -1; }
+log() { echo "[container-notify] $*" >&2; }
+html() { local s="${1//&/&amp;}"; s="${s//</&lt;}"; printf '%s' "${s//>/&gt;}"; }
+
+# tg_send <loud 0|1> <text>: the text is escaped for HTML, the host name goes to the last line.
+# The token is passed to curl through stdin, so it is not in the process list.
+TRIES=3
+tg_send() {
+  local loud="$1" text="$2" silent=true try http
+  [[ "$loud" == 1 ]] && silent=false
+  (( ${#text} > 3500 )) && text="${text:0:3490}"$'\n…'
+  text="$(html "$text")"$'\n'"<i>$(html "$FOOTER")</i>"
+  for (( try = 1; try <= TRIES; try++ )); do
+    http=$(printf 'url = "%s/bot%s/sendMessage"\n' "$TG_API_URL" "$TG_BOT_TOKEN" |
+       curl -sS -K - --max-time 20 -o /dev/null -w '%{http_code}' \
+         --data-urlencode "chat_id=${TG_CHAT_ID}" \
+         ${TG_THREAD_ID:+--data-urlencode "message_thread_id=${TG_THREAD_ID}"} \
+         --data-urlencode "text=${text}" \
+         -d "parse_mode=HTML" -d "disable_notification=${silent}" -d "disable_web_page_preview=true")
+    [[ "$http" == 200 ]] && return 0
+    (( try < TRIES )) && sleep 5
+  done
+  log "Telegram did not accept the message (HTTP ${http:-000}; 000 = no connection, 401 = wrong token, 400 = wrong chat)"
+  return 1
+}
+
+# names come from the engine; anything unusual is skipped, because names are used as array keys
+skip() { [[ ! "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_.@-]*$ ]] || [[ -n "$IGNORE_REGEX" && "$1" =~ $IGNORE_REGEX ]]; }
+
+# ---------------------------------------------------------------------------
+# events: the listener
+# ---------------------------------------------------------------------------
+declare -a BUF=()
+BUF_TS=0
+BUF_LOUD=0
+declare -A PEND_TS=() PEND_CODE=() HEALTH=() FLAP_N=() FLAP_T0=() MUTED=() FAILED=() DOWN=()
+
+add() {   # add <loud> <line>
+  [[ "$1" == 1 ]] && BUF_LOUD=1
+  (( ${#BUF[@]} == 0 )) && BUF_TS=$(now)
+  BUF+=("$2")
+}
+flush() {   # everything we have, in as many messages as needed; what was not sent stays for the next time
+  local text l n
+  while (( ${#BUF[@]} )); do
+    text="" n=0
+    for l in "${BUF[@]}"; do
+      (( n && ${#text} + ${#l} > 3400 )) && break
+      text+="${text:+$'\n'}$l"; n=$((n + 1))
+    done
+    if ! tg_send "$BUF_LOUD" "$text"; then
+      BUF_TS=$(now)
+      (( ${#BUF[@]} > 200 )) && BUF=("… $(t "older messages are lost, Telegram was not available" "старые сообщения потеряны, Telegram был недоступен")" "${BUF[@]: -199}")
+      return 0
+    fi
+    BUF=("${BUF[@]:n}")
+  done
+  BUF_LOUD=0
+}
+
+# 0 and "stopped by a signal" are normal exits
+graceful() { case "${1:-0}" in ""|0|130|137|143) return 0 ;; *) return 1 ;; esac; }
+
+muted() { [[ -n "${MUTED[$1]:-}" ]] && (( $(now) < ${MUTED[$1]} )); }
+
+flap_check() {   # called when a container stops; true = it stops too often, from now on we are silent about it
+  local n="$1" ts; ts=$(now)
+  if [[ -z "${FLAP_T0[$n]:-}" ]] || (( ts - ${FLAP_T0[$n]} > FLAP_WINDOW )); then FLAP_T0[$n]=$ts; FLAP_N[$n]=0; fi
+  FLAP_N[$n]=$(( ${FLAP_N[$n]} + 1 ))
+  (( ${FLAP_N[$n]} > FLAP_MAX )) || return 1
+  MUTED[$n]=$(( ts + FLAP_MUTE ))
+  local mins=$(( (ts - ${FLAP_T0[$n]}) / 60 + 1 )) mute=$(( FLAP_MUTE / 60 ))
+  add 1 "⚠️ $n — $(t "keeps restarting: ${FLAP_N[$n]} times in $mins min, silent about it for $mute min" "флапает: ${FLAP_N[$n]} рестартов за $mins мин, молчу о нём $mute мин")"
+  FLAP_T0[$n]=$ts; FLAP_N[$n]=0
+}
+
+say_unhealthy() { add 1 "🤒 $1 — $(t "unhealthy (the healthcheck fails)" "unhealthy (healthcheck не проходит)")"; }
+say_crashed()   { add 1 "💀 $1 — $(t "crashed (exit $2) and did not come back" "упал (exit $2) и не поднялся")"; }
+
+on_event() {   # on_event <action> <name> <image> <exitcode> <health>
+  local a="$1" n="$2" img="$3" code="${4:-}" h="${5:-}"
+  [[ -z "$n" ]] && return
+  skip "$n" && return
+  case "$a" in
+    start)
+      HEALTH[$n]="starting"; unset 'DOWN[$n]'
+      if [[ -n "${PEND_TS[$n]:-}" ]]; then
+        local c="${PEND_CODE[$n]}"; unset 'PEND_TS[$n]' 'PEND_CODE[$n]'
+        if graceful "$c"; then [[ "$QUIET_STARTS" == 1 ]] || add 0 "🔄 $n — $(t restarted перезапущен)"
+        else add 1 "♻️ $n — $(t "crashed (exit $c) and restarted" "упал (exit $c) и перезапущен")"; fi
+      elif ! muted "$n"; then
+        [[ "$QUIET_STARTS" == 1 ]] || add 0 "▶️ $n — $(t started запущен)"
+      fi ;;
+    die|died)
+      DOWN[$n]="${code:-0}"; HEALTH[$n]=""
+      # Podman has no "oom" event, the container just dies with 137
+      if [[ "$E" == podman && "$code" == 137 && "$(podman inspect -f '{{.State.OOMKilled}}' "$n" 2>/dev/null)" == true ]]; then
+        muted "$n" || add 1 "🧨 $n — $(t "out of memory, killed" "OOM, убит по памяти") ($img)"
+      fi
+      muted "$n" && return
+      flap_check "$n" && { unset 'PEND_TS[$n]' 'PEND_CODE[$n]'; return; }
+      PEND_TS[$n]=$(now); PEND_CODE[$n]="${code:-0}" ;;
+    oom)
+      muted "$n" || add 1 "🧨 $n — $(t "out of memory, killed" "OOM, убит по памяти") ($img)" ;;
+    health_status)
+      [[ -n "$h" ]] || return
+      local prev="${HEALTH[$n]:-}"
+      HEALTH[$n]="$h"
+      muted "$n" && return
+      if [[ "$h" == unhealthy && "$prev" != unhealthy ]]; then say_unhealthy "$n"
+      elif [[ "$h" == healthy && "$prev" == unhealthy ]]; then add 0 "💚 $n — $(t "healthy again" "снова healthy")"; fi ;;
+  esac
+}
+
+tick() {
+  local ts n c; ts=$(now)
+  for n in "${!PEND_TS[@]}"; do
+    if (( ts - ${PEND_TS[$n]} >= DEFER_SECONDS )); then
+      c="${PEND_CODE[$n]}"; unset 'PEND_TS[$n]' 'PEND_CODE[$n]'
+      if graceful "$c"; then [[ "$QUIET_STARTS" == 1 ]] || add 0 "⏹ $n — $(t stopped остановлен) (exit ${c:-0})"
+      else say_crashed "$n" "$c"; fi
+    fi
+  done
+  for n in "${!MUTED[@]}"; do      # the silence is over: say it if things are still bad
+    muted "$n" && continue
+    unset 'MUTED[$n]'
+    if [[ -n "${DOWN[$n]:-}" ]]; then graceful "${DOWN[$n]}" || say_crashed "$n" "${DOWN[$n]}"
+    elif [[ "${HEALTH[$n]:-}" == unhealthy ]]; then say_unhealthy "$n"; fi
+  done
+  (( ${#BUF[@]} )) && (( ts - BUF_TS >= BATCH_SECONDS )) && flush
+}
+
+finish() {   # before we exit: crashes we were still waiting for, then everything that was not sent
+  local n
+  for n in "${!PEND_TS[@]}"; do graceful "${PEND_CODE[$n]}" || say_crashed "$n" "${PEND_CODE[$n]}"; done
+  PEND_TS=() TRIES=1
+  flush
+}
+
+# backup poll: unhealthy containers (both engines) and failed Quadlet units (Podman)
+scan() {   # scan <report 0|1>
+  local report="$1" n u
+  local -A cur_unh=() cur_fail=()
+  while IFS= read -r n; do [[ -n "$n" ]] && ! skip "$n" && cur_unh[$n]=1; done \
+    < <("$E" ps --filter health=unhealthy --format '{{.Names}}' 2>/dev/null)
+  for n in "${!cur_unh[@]}"; do
+    if [[ "${HEALTH[$n]:-}" != unhealthy ]]; then
+      HEALTH[$n]=unhealthy
+      (( report )) && ! muted "$n" && say_unhealthy "$n"
+    fi
+  done
+  if [[ "$E" == podman ]]; then
+    while read -r u _; do
+      [[ "$u" == *.service && -f "/run/systemd/generator/$u" ]] || continue
+      grep -q '^Environment=PODMAN_SYSTEMD_UNIT=' "/run/systemd/generator/$u" 2>/dev/null || continue
+      skip "$u" && continue
+      cur_fail[$u]=1
+    done < <(systemctl list-units --state=failed --plain --no-legend --type=service 2>/dev/null)
+    for u in "${!cur_fail[@]}"; do
+      [[ -n "${FAILED[$u]:-}" ]] || { (( report )) && add 1 "❌ $u — $(t "failed, systemd gave up" "failed, systemd бросил попытки") (journalctl -u $u)"; }
+    done
+    for u in "${!FAILED[@]}"; do
+      [[ -n "${cur_fail[$u]:-}" ]] || { (( report )) && add 0 "✅ $u — $(t "not failed anymore" "больше не failed")"; }
+    done
+    FAILED=()
+    for u in "${!cur_fail[@]}"; do FAILED[$u]=1; done
+  fi
+}
+
+stream() {
+  # One filter for both engines: their JSON fields have different names. Docker mixes container labels into
+  # the attributes, so control characters are removed and the exit code must be a number.
+  # shellcheck disable=SC2016
+  local filt='
+    select(((.Type // .type // "") | ascii_downcase) == "container")
+    | ((.Status // .Action // .status // "") | tostring) as $a
+    | select($a | test("^(start|die|died|oom|health_status)"))
+    | [ ($a | if startswith("health_status") then "health_status" else . end),
+        (.Name // .Actor.Attributes.name // ""),
+        (.Image // .from // .Actor.Attributes.image // ""),
+        ((.ContainerExitCode // .Actor.Attributes.exitCode // "") | tostring | if test("^[0-9]+$") then . else "" end),
+        (.health_status // .HealthStatus // ($a | if startswith("health_status: ") then ltrimstr("health_status: ") else "" end))
+      ] | map(tostring | explode | map(select(. >= 32)) | implode) | join("\u001f")'
+  if [[ "$E" == podman ]]; then
+    podman events --stream --format json --filter type=container | jq -rc --unbuffered "$filt"
+  else
+    docker events --format '{{json .}}' --filter type=container | jq -rc --unbuffered "$filt"
+  fi
+}
+
+cmd_events() {
+  local running unh="" n last_scan line rc a name img code h msg started boot last_boot="" last_hello=0
+  local f_engine="$STATE_DIR/engine.down" f_stream="$STATE_DIR/stream.down" f_hello="$STATE_DIR/hello"
+
+  # systemd starts us again every 15 seconds, so a problem that stays is reported only once
+  if ! "$E" ps -q >/dev/null 2>&1; then
+    log "$E does not answer"
+    [[ -e "$f_engine" ]] || { tg_send 1 "❌ $(t "$E does not answer, containers are not watched" "$E не отвечает, контейнеры без наблюдения")" && : > "$f_engine"; }
+    exit 1
+  fi
+  started=$(now)
+  exec 3< <(stream)          # first subscribe, then look around
+  running=$("$E" ps -q 2>/dev/null | wc -l)
+  scan 0
+  for n in "${!HEALTH[@]}"; do [[ "${HEALTH[$n]}" == unhealthy ]] && unh+=" $n"; done
+  msg="🔔 $(t "watching, containers running: $running" "наблюдение запущено, работает контейнеров: $running")"
+  [[ -n "$unh" ]] && msg+=$'\n'"🤒 $(t "unhealthy now:" "сейчас unhealthy:")$unh"
+  (( ${#FAILED[@]} )) && msg+=$'\n'"❌ $(t "failed now:" "сейчас failed:") ${!FAILED[*]}"
+  # one hello per hour is enough, except after a reboot or after trouble with the engine
+  boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+  [[ -f "$f_hello" ]] && read -r last_boot last_hello < "$f_hello"
+  [[ "$last_hello" =~ ^[0-9]+$ ]] || last_hello=0
+  if [[ ! -e "$f_stream" ]] && { [[ -e "$f_engine" || "$boot" != "$last_boot" ]] || (( started - last_hello > 3600 )); }; then
+    add "$([[ -n "$unh" || ${#FAILED[@]} -gt 0 ]] && echo 1 || echo 0)" "$msg"
+    echo "$boot $started" > "$f_hello"
+  fi
+  rm -f "$f_engine"
+  trap 'finish; exit 0' TERM INT
+  last_scan=$(now)
+
+  while true; do
+    if IFS= read -r -t 5 line <&3; then
+      IFS=$'\x1f' read -r a name img code h <<<"$line"
+      on_event "$a" "$name" "$img" "$code" "$h"
+    else
+      rc=$?
+      (( rc <= 128 )) && break      # the event stream is closed (engine restart): exit, systemd starts us again
+    fi
+    tick
+    if (( $(now) - last_scan >= SCAN_SECONDS )); then scan 1; last_scan=$(now); rm -f "$f_stream"; fi
+  done
+  finish
+  log "the $E event stream is closed"
+  if (( $(now) - started < 5 )) && [[ ! -e "$f_stream" ]] && "$E" ps -q >/dev/null 2>&1; then
+    tg_send 1 "❌ $(t "$E gives no events, containers are not watched (see: $E events)" "$E не отдаёт события, контейнеры без наблюдения (проверьте: $E events)")" && : > "$f_stream"
+  fi
+  exit 1
+}
+
+# ---------------------------------------------------------------------------
+# check-updates: which images are newer in the registry
+# ---------------------------------------------------------------------------
+# fills LIST with "container  image" lines and BAD with containers that could not be checked
+updates_list() {
+  local out name ref img digs
+  local -A remote=()
+  LIST="" BAD=()
+  if [[ "$E" == podman ]]; then
+    # only containers in systemd units with AutoUpdate=registry
+    out=$(podman auto-update --dry-run --format json 2>"$STATE_DIR/check.err") || BAD+=(podman)
+    LIST=$(jq -r '.[]? | select(.Updated == "pending") | "\(.ContainerName)  \(.Image)"' <<<"$out" 2>/dev/null | sort -u)
+    (( ${#BAD[@]} )) && log "podman auto-update --dry-run: $(tail -n 3 "$STATE_DIR/check.err" | tr '\n' ' ')"
+    return
+  fi
+  # We compare the registry with the image the container REALLY runs on and not with the local tag.
+  # So "the new image is here, but the container was not recreated" is found too.
+  while IFS= read -r name; do
+    skip "$name" && continue
+    IFS='|' read -r ref img < <(docker inspect -f '{{.Config.Image}}|{{.Image}}' "$name" 2>/dev/null)
+    [[ -z "$ref" || "$ref" == *@sha256:* ]] && continue      # pinned by digest
+    digs=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$img" 2>/dev/null)
+    [[ -z "$digs" ]] && continue                            # a local build
+    if [[ -z "${remote[$ref]+x}" ]]; then
+      remote[$ref]=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$ref" 2>/dev/null | jq -r '.digest // empty' 2>/dev/null)
+    fi
+    if [[ -z "${remote[$ref]}" ]]; then BAD+=("$name"); log "could not check $name ($ref)"; continue; fi
+    grep -qF "@${remote[$ref]}" <<<"$digs" || LIST+="${name}  ${ref}"$'\n'
+  done < <(docker ps --format '{{.Names}}' 2>/dev/null)
+  LIST=$(sort -u <<<"${LIST%$'\n'}")
+}
+
+cmd_check_updates() {
+  local last_file="$STATE_DIR/updates.last" ts_file="$STATE_DIR/updates.sent" prev="" ts sent=0 how n
+  updates_list
+  [[ -f "$last_file" ]] && prev=$(<"$last_file")
+  [[ -f "$ts_file" ]] && sent=$(<"$ts_file")
+  [[ "$sent" =~ ^[0-9]+$ ]] || sent=0
+  if (( ${#BAD[@]} )); then          # the registry did not answer: what we knew about these containers is still true
+    if [[ "$E" == podman ]]; then LIST=$(printf '%s\n%s\n' "$LIST" "$prev" | sed '/^$/d' | sort -u)
+    else for n in "${BAD[@]}"; do LIST=$(printf '%s\n%s\n' "$LIST" "$(grep -F "$n  " <<<"$prev" | grep "^$n  ")" | sed '/^$/d' | sort -u); done; fi
+  fi
+  ts=$(now)
+  if [[ -n "$LIST" ]]; then echo "$LIST"; else t "no updates" "обновлений нет"; echo; fi
+  if [[ -n "$LIST" ]] && { [[ "$LIST" != "$prev" ]] || (( ts - sent > REMIND_DAYS * 86400 )); }; then
+    if [[ "$E" == podman ]]; then how=$(t "to update: container-notify update" "обновить: container-notify update")
+    else how=$(t "to update: docker compose pull && docker compose up -d" "обновить: docker compose pull && docker compose up -d"); fi
+    tg_send 0 "🆕 $(t "new images" "есть новые образы") ($(grep -c '' <<<"$LIST")):"$'\n'"${LIST}"$'\n'"${how}" || return 1   # not sent: try again next time
+    echo "$ts" > "$ts_file"
+  fi
+  printf '%s' "$LIST" > "$last_file"
+  (( ${#BAD[@]} == 0 ))
+}
+
+# ---------------------------------------------------------------------------
+# update: podman auto-update with a report (podman itself rolls back if a new container does not start)
+# ---------------------------------------------------------------------------
+cmd_update() {
+  if [[ -n "${PRE_UPDATE_HOOK:-}" ]]; then
+    echo "==> PRE_UPDATE_HOOK: ${PRE_UPDATE_HOOK}"
+    if ! bash -c "$PRE_UPDATE_HOOK"; then
+      tg_send 1 "❌ $(t "update NOT started: PRE_UPDATE_HOOK failed" "обновление НЕ запущено: PRE_UPDATE_HOOK упал")"
+      exit 1
+    fi
+  fi
+  local out rc lines
+  out=$(podman auto-update --format json 2>"$STATE_DIR/update.err"); rc=$?
+  lines=$(jq -r --arg ok "$(t updated обновлён)" --arg back "$(t "the new image did not start, rolled back" "новый образ не поднялся, откат на прежний")" '
+      .[]? | select(.Updated != "false") |
+      (if .Updated == "true" then "✅ \(.ContainerName) — \($ok)"
+       elif (.Updated | test("roll"; "i")) then "↩️ \(.ContainerName) — \($back)"
+       else "❌ \(.ContainerName) — \(.Updated)" end) + "  (\(.Image))"' <<<"$out" 2>/dev/null)
+  if (( rc != 0 )); then
+    lines+="${lines:+$'\n'}❌ $(t "podman auto-update failed" "podman auto-update завершился с ошибкой") ($rc): $(tail -n 5 "$STATE_DIR/update.err" | tr '\n' ' ')"
+  fi
+  [[ -z "$lines" ]] && lines="✔️ $(t "nothing to update" "обновлять нечего")"
+  tg_send "$([[ $rc -ne 0 || "$lines" == *"↩️"* || "$lines" == *"❌"* ]] && echo 1 || echo 0)" "⬆️ $(t "image update:" "обновление образов:")"$'\n'"${lines}"
+  echo "$lines"
+  rm -f "$STATE_DIR/updates.last"   # the next check-updates starts from scratch
+  return "$rc"
+}
+
+case "$1" in
+  events)        cmd_events ;;
+  check-updates) cmd_check_updates ;;
+  update)        cmd_update ;;
+  test)          tg_send 0 "🧪 $(t "container-notify test" "тест container-notify"): $(date '+%F %T %Z')" && { t sent отправлено; echo; } ;;
+esac

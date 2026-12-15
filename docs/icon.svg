@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120f26"/><stop offset="0.6" stop-color="#1d1740"/><stop offset="1" stop-color="#2a2159"/>
+    </linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4aa8ff"/><stop offset="1" stop-color="#9a5be0"/>
+    </linearGradient>
+    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffa63d"/>
+    </linearGradient>
+  </defs>
+  <!-- container with a bell -->
+  <rect x="18" y="82" width="190" height="142" rx="16" fill="#171233" stroke="url(#box)" stroke-width="14"/>
+  <g stroke="url(#box)" stroke-width="10" stroke-linecap="round">
+    <path d="M58 116 V190.1 M96 116 V190.1 M134 116 V190.1"/>
+  </g>
+  <circle cx="184" cy="74" r="62" fill="#171233"/>
+  <path d="M184 24 c-22 0 -34 17 -34 37 v18 l-11 17 h90 l-11 -17 v-18 c0 -20 -12 -37 -34 -37 z" fill="url(#bell)"/>
+  <circle cx="184" cy="20" r="7" fill="#ffe08a"/>
+  <path d="M170 104 a14 14 0 0 0 28 0 z" fill="#ffa63d"/>
+</svg>

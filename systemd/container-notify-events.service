@@ -1,0 +1,14 @@
+[Unit]
+Description=container-notify: Telegram messages about container events
+Wants=network-online.target
+After=network-online.target docker.service podman.socket
+
+[Service]
+ExecStart=/usr/local/sbin/container-notify events
+Restart=always
+RestartSec=15
+Nice=10
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
