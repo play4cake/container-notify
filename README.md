@@ -48,12 +48,14 @@ It is one bash script and a systemd service. It works with **Docker** and **Podm
 |---|---|
 | ▶️ started · 🔄 restarted · ⏹ stopped | silent |
 | 💀 crashed · ♻️ crashed and restarted | 🔊 |
-| 🤒 unhealthy | 🔊 |
-| 💚 healthy again | silent |
+| 🤒 unhealthy for 2 minutes | 🔊 |
+| 💚 healthy again for 2 minutes | silent |
 | 🧨 out of memory | 🔊 |
 | ⚠️ keeps restarting: one message, then 30 minutes of silence about this container, then again if it is still broken | 🔊 |
 | ❌ a Quadlet unit failed and systemd gave up (Podman) | 🔊 |
 | 🆕 newer images, once a day, only when the list changes | silent |
+
+A healthcheck that fails for a moment stays silent: both health messages come only when the state lasts 2 minutes (`HEALTH_DELAY`).
 
 Events within 10 seconds go in one message. A reboot of the host gives you one or two messages and not twenty. Every message is signed with the host name, so one bot can serve all your servers.
 
@@ -135,6 +137,8 @@ Everything is in `/etc/container-notify.env`. After a change: `sudo systemctl re
 | `IGNORE_REGEX` | | containers to ignore, for example `'^(test-\|tmp-)'` |
 | `BATCH_SECONDS` | `10` | events within this time go in one message |
 | `DEFER_SECONDS` | `30` | how long to wait for a restart before "stopped" |
+| `HEALTH_DELAY` | `120` | how long a container must be unhealthy (or healthy again) before a message, `0` = at once |
+| `HEALTH_POLL` | `30` | how often to check the health of all containers, in addition to events |
 | `FLAP_MAX`, `FLAP_WINDOW`, `FLAP_MUTE` | `5`, `600`, `1800` | more than 5 restarts in 10 minutes = 30 minutes of silence |
 | `REMIND_DAYS` | `7` | repeat the same list of new images after this many days |
 | `TG_THREAD_ID` | | topic in a group with topics |
@@ -206,12 +210,14 @@ Found a bug? Open an [issue](https://github.com/play4cake/container-notify/issue
 |---|---|
 | ▶️ запущен · 🔄 перезапущен · ⏹ остановлен | тихо |
 | 💀 упал · ♻️ упал и перезапущен | 🔊 |
-| 🤒 unhealthy | 🔊 |
-| 💚 снова healthy | тихо |
+| 🤒 unhealthy уже 2 минуты | 🔊 |
+| 💚 снова healthy уже 2 минуты | тихо |
 | 🧨 закончилась память (OOM) | 🔊 |
 | ⚠️ постоянно перезапускается: одно сообщение, потом 30 минут тишины об этом контейнере, и снова, если он так и не ожил | 🔊 |
 | ❌ Quadlet-юнит упал, и systemd бросил попытки (Podman) | 🔊 |
 | 🆕 новые образы, раз в день и только если список изменился | тихо |
+
+Если healthcheck сбоит на минуту, бот молчит: оба сообщения о здоровье приходят, только когда состояние держится 2 минуты (`HEALTH_DELAY`).
 
 События за 10 секунд приходят одним сообщением. Перезагрузка хоста даст одно-два сообщения, а не двадцать. Каждое сообщение подписано именем хоста, поэтому одного бота хватит на все серверы.
 
@@ -293,6 +299,8 @@ sudo ./install.sh --auto-update
 | `IGNORE_REGEX` | | о каких контейнерах молчать, например `'^(test-\|tmp-)'` |
 | `BATCH_SECONDS` | `10` | события за это время идут одним сообщением |
 | `DEFER_SECONDS` | `30` | сколько ждать перезапуска, прежде чем написать «остановлен» |
+| `HEALTH_DELAY` | `120` | сколько секунд контейнер должен быть unhealthy (или снова healthy), чтобы пришло сообщение, `0` = сразу |
+| `HEALTH_POLL` | `30` | как часто проверять здоровье всех контейнеров, в дополнение к событиям |
 | `FLAP_MAX`, `FLAP_WINDOW`, `FLAP_MUTE` | `5`, `600`, `1800` | больше 5 перезапусков за 10 минут = 30 минут тишины |
 | `REMIND_DAYS` | `7` | через сколько дней повторить тот же список образов |
 | `TG_THREAD_ID` | | тема в группе с темами |
