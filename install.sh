@@ -114,8 +114,9 @@ install -m 644 -o root -g root systemd/container-notify-{events.service,updates.
 # Image auto-update is yours to decide: without --auto-update podman-auto-update stays as it is.
 installed=0; [[ -f "$UNITS/podman-auto-update.service.d/$DROPIN" ]] && installed=1
 if (( AUTO_UPDATE || installed )); then
-  command -v podman >/dev/null && systemctl cat podman-auto-update.service >/dev/null 2>&1 ||
-    { echo "--auto-update needs Podman with podman-auto-update.service" >&2; exit 1; }
+  if ! command -v podman >/dev/null || ! systemctl cat podman-auto-update.service >/dev/null 2>&1; then
+    echo "--auto-update needs Podman with podman-auto-update.service" >&2; exit 1
+  fi
   (( installed )) || { systemctl is-enabled podman-auto-update.timer 2>/dev/null || true; } > "$WAS"
   for kind in service timer; do
     install -d "$UNITS/podman-auto-update.$kind.d"
