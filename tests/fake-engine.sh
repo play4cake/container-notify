@@ -2,7 +2,10 @@
 # Fake docker / podman for tests: the same JSON as the real engines, no containers needed.
 # The name of the link (docker or podman) decides which one it plays.
 me=$(basename "$0")
+health="$CONTAINER_NOTIFY_STATE/fake-health"      # what "ps" shows: one file per container
+put() { mkdir -p "$health"; if [[ -n "$2" ]]; then echo "$2" > "$health/$1"; else rm -f "$health/$1"; fi; }
 ev() {   # ACTION NAME [EXIT_CODE] [HEALTH]
+  [[ "$1" == health_status ]] && put "$2" "$4"
   if [[ "$me" == docker ]]; then
     local a="$1"; [[ "$a" == health_status ]] && a="health_status: $4"
     printf '{"Type":"container","Action":"%s","from":"demo:1","Actor":{"Attributes":{"name":"%s","image":"demo:1","exitCode":"%s"}}}\n' "$a" "$2" "${3:-}"
@@ -20,16 +23,27 @@ case "$1 ${2:-}" in
         sleep 1; for _ in 1 2 3 4; do ev start slow; sleep 1; ev die slow 1; sleep 8; done; exit 0 ;;
       labels)        # a label named exitCode with a whole fake event inside
         sleep 1; printf '{"Type":"container","Action":"die","from":"x","Actor":{"Attributes":{"name":"evil","image":"x","exitCode":"0\\noom\\u001fbank\\u001fx"}}}\n'; sleep 6; exit 0 ;;
+      poll)          # no health events at all, only "ps" knows
+        sleep 1; put shop unhealthy; put blip unhealthy; sleep 2; put blip healthy; sleep 12; put shop healthy; sleep 14; exit 0 ;;
+      sick)          # stays unhealthy
+        sleep 2; put shop unhealthy; sleep 14; exit 0 ;;
+      well)          # was unhealthy before, healthy now
+        put shop healthy; sleep 14; exit 0 ;;
     esac ;;&
   "events "*)
     sleep 2
     ev start web; ev die api 0; ev start api; ev die job 1; ev start job
-    ev die db 2; if [[ "$me" == docker ]]; then ev oom cache; fi; ev die cache 137; ev health_status shop "" unhealthy; ev health_status shop "" healthy
+    ev die db 2; if [[ "$me" == docker ]]; then ev oom cache; fi; ev die cache 137; ev health_status shop "" unhealthy
+    ev health_status blip "" unhealthy; ev health_status blip "" healthy
     ev start ignored-one
     for _ in 1 2 3 4; do ev die loop 1; ev start loop; done
+    sleep 8; ev health_status shop "" healthy
     sleep 12 ;;
   "ps -q") printf 'a\nb\n' ;;
-  "ps --format") echo web ;;
+  "ps --format")
+    if [[ "$3" != *Status* ]]; then echo web; exit 0; fi
+    echo "web|Up 2 minutes"
+    for f in "$health"/*; do if [[ -f "$f" ]]; then echo "$(basename "$f")|Up 2 minutes ($(<"$f"))"; fi; done ;;
   "ps "*) ;;
   "inspect "*) if [[ "$*" == *OOMKilled* ]]; then [[ "${*: -1}" == cache ]] && echo true || echo false; else echo "demo:1|sha256:local"; fi ;;
   "buildx "*) [[ "${FAKE:-}" == noregistry ]] && exit 1; echo '{"digest":"sha256:new"}' ;;

@@ -6,7 +6,7 @@ set -uo pipefail
 shopt -u patsub_replacement 2>/dev/null || true
 { export LC_ALL=C.UTF-8; } 2>/dev/null      # count letters and not bytes when a long text is cut
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 ENV_FILE="${CONTAINER_NOTIFY_ENV:-/etc/container-notify.env}"
 STATE_DIR="${CONTAINER_NOTIFY_STATE:-/var/lib/container-notify}"
 
@@ -44,6 +44,8 @@ FLAP_MAX="${FLAP_MAX:-5}"
 FLAP_WINDOW="${FLAP_WINDOW:-600}"
 FLAP_MUTE="${FLAP_MUTE:-1800}"
 SCAN_SECONDS="${SCAN_SECONDS:-300}"
+HEALTH_DELAY="${HEALTH_DELAY:-120}"
+HEALTH_POLL="${HEALTH_POLL:-30}"
 QUIET_STARTS="${QUIET_STARTS:-0}"
 IGNORE_REGEX="${IGNORE_REGEX:-}"
 REMIND_DAYS="${REMIND_DAYS:-7}"
@@ -97,7 +99,7 @@ skip() { [[ ! "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_.@-]*$ ]] || [[ -n "$IGNORE_REGEX" 
 declare -a BUF=()
 BUF_TS=0
 BUF_LOUD=0
-declare -A PEND_TS=() PEND_CODE=() HEALTH=() FLAP_N=() FLAP_T0=() MUTED=() FAILED=() DOWN=()
+declare -A PEND_TS=() PEND_CODE=() HEALTH=() HEALTH_TS=() SICK=() FLAP_N=() FLAP_T0=() MUTED=() FAILED=() DOWN=()
 
 add() {   # add <loud> <line>
   [[ "$1" == 1 ]] && BUF_LOUD=1
@@ -138,8 +140,60 @@ flap_check() {   # called when a container stops; true = it stops too often, fro
   FLAP_T0[$n]=$ts; FLAP_N[$n]=0
 }
 
-say_unhealthy() { add 1 "🤒 $1 — $(t "unhealthy (the healthcheck fails)" "unhealthy (healthcheck не проходит)")"; }
-say_crashed()   { add 1 "💀 $1 — $(t "crashed (exit $2) and did not come back" "упал (exit $2) и не поднялся")"; }
+say_crashed() { add 1 "💀 $1 — $(t "crashed (exit $2) and did not come back" "упал (exit $2) и не поднялся")"; }
+
+# Health: "unhealthy" and "healthy again" are sent only when the state lasts HEALTH_DELAY seconds.
+# Events and the poll only write the state down, health_due sends the messages.
+# HEALTH = the last state, HEALTH_TS = since when, SICK = we already said "unhealthy" (kept on disk for restarts).
+set_health() {   # set_health <name> <healthy|unhealthy|starting|"">
+  [[ -n "${HEALTH_TS[$1]:-}" && "${HEALTH[$1]:-}" == "$2" ]] && return 0
+  HEALTH[$1]="$2"; HEALTH_TS[$1]=$(now)
+}
+sick_save() { printf '%s\n' "${!SICK[@]}" > "$STATE_DIR/sick"; }
+sick_load() {
+  local n
+  [[ -f "$STATE_DIR/sick" ]] || return 0
+  while IFS= read -r n; do skip "$n" || { SICK[$n]=1; set_health "$n" ""; }; done < "$STATE_DIR/sick"
+}
+forget_health() {
+  unset 'HEALTH[$1]' 'HEALTH_TS[$1]'
+  [[ -z "${SICK[$1]:-}" ]] || { unset 'SICK[$1]'; sick_save; }
+}
+
+health_due() {
+  local n ts; ts=$(now)
+  for n in "${!HEALTH_TS[@]}"; do
+    (( ts - ${HEALTH_TS[$n]} >= HEALTH_DELAY )) || continue
+    case "${HEALTH[$n]}" in
+      unhealthy)
+        [[ -n "${SICK[$n]:-}" ]] || muted "$n" && continue
+        SICK[$n]=1; sick_save
+        add 1 "🤒 $n — $(t "unhealthy (the healthcheck fails)" "unhealthy (healthcheck не проходит)")" ;;
+      healthy)
+        [[ -z "${SICK[$n]:-}" ]] || muted "$n" && continue
+        unset 'SICK[$n]'; sick_save
+        add 0 "💚 $n — $(t "healthy again" "снова healthy")" ;;
+      "") forget_health "$n" ;;      # the container is gone
+    esac
+  done
+}
+
+# The health of all running containers. Events can be late, missing or switched off, so we look ourselves too.
+health_poll() {
+  local out n st
+  local -A seen=()
+  out=$("$E" ps --format '{{.Names}}|{{.Status}}' 2>/dev/null) || return 0      # no answer: nothing changes
+  while IFS='|' read -r n st; do
+    skip "$n" && continue
+    seen[$n]=1
+    case "$st" in
+      *"(unhealthy)"*) set_health "$n" unhealthy ;;
+      *"(healthy)"*)   set_health "$n" healthy ;;
+      *"starting)"*)   set_health "$n" starting ;;
+    esac
+  done <<<"$out"
+  for n in "${!HEALTH_TS[@]}"; do [[ -n "${seen[$n]:-}" ]] || set_health "$n" ""; done
+}
 
 on_event() {   # on_event <action> <name> <image> <exitcode> <health>
   local a="$1" n="$2" img="$3" code="${4:-}" h="${5:-}"
@@ -147,7 +201,7 @@ on_event() {   # on_event <action> <name> <image> <exitcode> <health>
   skip "$n" && return
   case "$a" in
     start)
-      HEALTH[$n]="starting"; unset 'DOWN[$n]'
+      set_health "$n" starting; unset 'DOWN[$n]'
       if [[ -n "${PEND_TS[$n]:-}" ]]; then
         local c="${PEND_CODE[$n]}"; unset 'PEND_TS[$n]' 'PEND_CODE[$n]'
         if graceful "$c"; then [[ "$QUIET_STARTS" == 1 ]] || add 0 "🔄 $n — $(t restarted перезапущен)"
@@ -156,7 +210,7 @@ on_event() {   # on_event <action> <name> <image> <exitcode> <health>
         [[ "$QUIET_STARTS" == 1 ]] || add 0 "▶️ $n — $(t started запущен)"
       fi ;;
     die|died)
-      DOWN[$n]="${code:-0}"; HEALTH[$n]=""
+      DOWN[$n]="${code:-0}"; set_health "$n" ""
       # Podman has no "oom" event, the container just dies with 137
       if [[ "$E" == podman && "$code" == 137 && "$(podman inspect -f '{{.State.OOMKilled}}' "$n" 2>/dev/null)" == true ]]; then
         muted "$n" || add 1 "🧨 $n — $(t "out of memory, killed" "OOM, убит по памяти") ($img)"
@@ -167,12 +221,7 @@ on_event() {   # on_event <action> <name> <image> <exitcode> <health>
     oom)
       muted "$n" || add 1 "🧨 $n — $(t "out of memory, killed" "OOM, убит по памяти") ($img)" ;;
     health_status)
-      [[ -n "$h" ]] || return
-      local prev="${HEALTH[$n]:-}"
-      HEALTH[$n]="$h"
-      muted "$n" && return
-      if [[ "$h" == unhealthy && "$prev" != unhealthy ]]; then say_unhealthy "$n"
-      elif [[ "$h" == healthy && "$prev" == unhealthy ]]; then add 0 "💚 $n — $(t "healthy again" "снова healthy")"; fi ;;
+      case "$h" in healthy|unhealthy|starting) set_health "$n" "$h" ;; esac ;;
   esac
 }
 
@@ -181,6 +230,7 @@ tick() {
   for n in "${!PEND_TS[@]}"; do
     if (( ts - ${PEND_TS[$n]} >= DEFER_SECONDS )); then
       c="${PEND_CODE[$n]}"; unset 'PEND_TS[$n]' 'PEND_CODE[$n]'
+      forget_health "$n"
       if graceful "$c"; then [[ "$QUIET_STARTS" == 1 ]] || add 0 "⏹ $n — $(t stopped остановлен) (exit ${c:-0})"
       else say_crashed "$n" "$c"; fi
     fi
@@ -189,8 +239,9 @@ tick() {
     muted "$n" && continue
     unset 'MUTED[$n]'
     if [[ -n "${DOWN[$n]:-}" ]]; then graceful "${DOWN[$n]}" || say_crashed "$n" "${DOWN[$n]}"
-    elif [[ "${HEALTH[$n]:-}" == unhealthy ]]; then say_unhealthy "$n"; fi
+    elif [[ "${HEALTH[$n]:-}" == unhealthy ]]; then unset 'SICK[$n]'; fi      # health_due says it again
   done
+  health_due
   (( ${#BUF[@]} )) && (( ts - BUF_TS >= BATCH_SECONDS )) && flush
 }
 
@@ -201,18 +252,10 @@ finish() {   # before we exit: crashes we were still waiting for, then everythin
   flush
 }
 
-# backup poll: unhealthy containers (both engines) and failed Quadlet units (Podman)
+# failed Quadlet units (Podman); there are no events for them
 scan() {   # scan <report 0|1>
-  local report="$1" n u
-  local -A cur_unh=() cur_fail=()
-  while IFS= read -r n; do [[ -n "$n" ]] && ! skip "$n" && cur_unh[$n]=1; done \
-    < <("$E" ps --filter health=unhealthy --format '{{.Names}}' 2>/dev/null)
-  for n in "${!cur_unh[@]}"; do
-    if [[ "${HEALTH[$n]:-}" != unhealthy ]]; then
-      HEALTH[$n]=unhealthy
-      (( report )) && ! muted "$n" && say_unhealthy "$n"
-    fi
-  done
+  local report="$1" u
+  local -A cur_fail=()
   if [[ "$E" == podman ]]; then
     while read -r u _; do
       [[ "$u" == *.service && -f "/run/systemd/generator/$u" ]] || continue
@@ -253,7 +296,7 @@ stream() {
 }
 
 cmd_events() {
-  local running unh="" n last_scan line rc a name img code h msg started boot last_boot="" last_hello=0
+  local running unh="" n last_scan last_poll line rc a name img code h msg started boot last_boot="" last_hello=0
   local f_engine="$STATE_DIR/engine.down" f_stream="$STATE_DIR/stream.down" f_hello="$STATE_DIR/hello"
 
   # systemd starts us again every 15 seconds, so a problem that stays is reported only once
@@ -265,7 +308,7 @@ cmd_events() {
   started=$(now)
   exec 3< <(stream)          # first subscribe, then look around
   running=$("$E" ps -q 2>/dev/null | wc -l)
-  scan 0
+  scan 0; sick_load; health_poll
   for n in "${!HEALTH[@]}"; do [[ "${HEALTH[$n]}" == unhealthy ]] && unh+=" $n"; done
   msg="🔔 $(t "watching, containers running: $running" "наблюдение запущено, работает контейнеров: $running")"
   [[ -n "$unh" ]] && msg+=$'\n'"🤒 $(t "unhealthy now:" "сейчас unhealthy:")$unh"
@@ -277,10 +320,12 @@ cmd_events() {
   if [[ ! -e "$f_stream" ]] && { [[ -e "$f_engine" || "$boot" != "$last_boot" ]] || (( started - last_hello > 3600 )); }; then
     add "$([[ -n "$unh" || ${#FAILED[@]} -gt 0 ]] && echo 1 || echo 0)" "$msg"
     echo "$boot $started" > "$f_hello"
+    for n in $unh; do SICK[$n]=1; done      # this message has them already
+    sick_save
   fi
   rm -f "$f_engine"
   trap 'finish; exit 0' TERM INT
-  last_scan=$(now)
+  last_scan=$(now); last_poll=$last_scan
 
   while true; do
     if IFS= read -r -t 5 line <&3; then
@@ -290,6 +335,7 @@ cmd_events() {
       rc=$?
       (( rc <= 128 )) && break      # the event stream is closed (engine restart): exit, systemd starts us again
     fi
+    if (( $(now) - last_poll >= HEALTH_POLL )); then health_poll; last_poll=$(now); fi
     tick
     if (( $(now) - last_scan >= SCAN_SECONDS )); then scan 1; last_scan=$(now); rm -f "$f_stream"; fi
   done

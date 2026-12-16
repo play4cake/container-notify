@@ -18,6 +18,8 @@ TG_API_URL=http://127.0.0.1:8097
 ENGINE=$engine
 BATCH_SECONDS=2
 DEFER_SECONDS=5
+HEALTH_DELAY=5
+HEALTH_POLL=5
 CFG
 timer_before=$(systemctl is-enabled podman-auto-update.timer 2>/dev/null || true)
 ./install.sh
@@ -28,14 +30,16 @@ has "container-notify test"
 sleep 5
 "$engine" run -d --name cn-good "$image" sleep 300
 "$engine" run --name cn-bad "$image" sh -c 'exit 3' || true
-"$engine" run -d --name cn-sick --health-cmd false --health-interval 1s --health-retries 1 "$image" sleep 300
-sleep 25
+"$engine" run -d --name cn-sick --health-cmd 'test -e /tmp/ok' --health-interval 1s --health-retries 1 "$image" sleep 300
+sleep 35
 has "cn-good — started"
 has "cn-bad — crashed (exit 3) and did not come back"
 has "cn-sick — unhealthy"
+"$engine" exec cn-sick touch /tmp/ok
 "$engine" restart -t 1 cn-good
-sleep 15
+sleep 30
 has "cn-good — restarted"
+has "cn-sick — healthy again"
 container-notify check-updates
 "$engine" rm -f cn-good cn-bad cn-sick
 ./install.sh --uninstall
