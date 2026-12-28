@@ -25,7 +25,9 @@ timer_before=$(systemctl is-enabled podman-auto-update.timer 2>/dev/null || true
 ./install.sh
 test "$(stat -c '%a %U' /etc/container-notify.env)" = "600 root"
 test "$(systemctl is-enabled podman-auto-update.timer 2>/dev/null || true)" = "$timer_before"
-has "container-notify test"
+v=$(container-notify --version)
+has "🧪 ${v} test ($engine"
+has "<i>${v} · ci</i>"
 "$engine" pull -q "$image"
 sleep 5
 "$engine" run -d --name cn-good "$image" sleep 300
@@ -33,7 +35,8 @@ sleep 5
 "$engine" run -d --name cn-sick --health-cmd 'test -e /tmp/ok' --health-interval 1s --health-retries 1 "$image" sleep 300
 sleep 35
 has "cn-good — started"
-has "cn-bad — crashed (exit 3) and did not come back"
+has "cn-bad — crashed (exit 3) and did not come back in 5 s"
+has "↳ logs: $engine logs --tail 50 cn-bad"
 has "cn-sick — unhealthy"
 "$engine" exec cn-sick touch /tmp/ok
 "$engine" restart -t 1 cn-good
