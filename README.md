@@ -57,7 +57,9 @@ It is one bash script and a systemd service. It works with **Docker** and **Podm
 
 A healthcheck that fails for a moment stays silent: both health messages come only when the state lasts 2 minutes (`HEALTH_DELAY`).
 
-Events within 10 seconds go in one message. A reboot of the host gives you one or two messages and not twenty. Every message is signed with the host name, so one bot can serve all your servers.
+Each line tells you more than the event: the image (`nginx:1.27`), what the exit code means (`exit 139 = SIGSEGV`), how many times in a row it happened (`3rd time in 7 min`), how long a container was unhealthy, and a `↳` line with the command to look further (`↳ logs: docker logs --tail 50 web`).
+
+Events within 10 seconds go in one message. A reboot of the host gives you one or two messages and not twenty. Every message is signed `container-notify 1.3.0 · host name`, so one bot can serve all your servers and you see which version wrote it.
 
 <a id="en-what-you-need"></a>
 ## 📦 What you need
@@ -115,6 +117,8 @@ Events work for all rootful containers. New image checks use `podman auto-update
 sudo container-notify update     # update now, with a report: ✅ updated, ↩️ rolled back, ❌ failed
 ```
 
+The report starts with the totals (`updated 1, rolled back 0, failed 0`) and shows the old and the new digest of each updated container. The 🆕 message shows them too; with Podman the new digest needs `skopeo`, without it the line says `→ new`.
+
 Want it every day at 07:00?
 
 ```sh
@@ -146,6 +150,8 @@ Everything is in `/etc/container-notify.env`. After a change: `sudo systemctl re
 | `ENGINE` | chosen by the installer | `docker` or `podman`, one per host |
 | `PRE_UPDATE_HOOK` | | command before `container-notify update` |
 
+**Optional alert gateway.** If `/usr/local/sbin/tv-send` and a non-empty `/etc/telegram-visord.env` exist, messages go through that client instead (`tv-send -s "container-notify 1.3.0" -l warn|info`, HTML text on stdin): your gateway queues them and adds its own footer. If `tv-send` fails, the message goes straight to Telegram as usual. Without these files nothing changes, and you need nothing of this.
+
 <a id="en-commands"></a>
 ## 🛠️ Commands
 
@@ -153,6 +159,7 @@ Everything is in `/etc/container-notify.env`. After a change: `sudo systemctl re
 sudo container-notify test              # test message
 sudo container-notify check-updates     # look for new images now
 sudo container-notify update            # Podman only
+container-notify --version              # no root needed
 journalctl -u container-notify-events -f
 systemctl list-timers container-notify-updates
 ```
@@ -163,7 +170,7 @@ systemctl list-timers container-notify-updates
 - **It runs as root.** It has to: the events of rootful containers and `podman auto-update` need it. That is why it is a short script you can read in a few minutes.
 - **No open ports, no Docker socket given to a container.** A container with the socket is the same root, only harder to see.
 - The settings file has mode `600`. The token goes to `curl` through stdin, so it is not in the process list.
-- Messages have container names, image names and the host name. They go only to your Telegram chat.
+- Messages have container names, image names and the host name. They go only to your Telegram chat (or to your own alert gateway, if you have one).
 - The settings file is read by bash as code, so never let other users write to it.
 
 <a id="en-remove"></a>
@@ -219,7 +226,9 @@ Found a bug? Open an [issue](https://github.com/play4cake/container-notify/issue
 
 Если healthcheck сбоит на минуту, бот молчит: оба сообщения о здоровье приходят, только когда состояние держится 2 минуты (`HEALTH_DELAY`).
 
-События за 10 секунд приходят одним сообщением. Перезагрузка хоста даст одно-два сообщения, а не двадцать. Каждое сообщение подписано именем хоста, поэтому одного бота хватит на все серверы.
+В каждой строке больше, чем само событие: образ (`nginx:1.27`), что значит код выхода (`exit 139 = SIGSEGV`), какой раз подряд (`3-й раз за 7 мин`), сколько контейнер был unhealthy, и строка `↳` с командой, куда смотреть дальше (`↳ логи: docker logs --tail 50 web`).
+
+События за 10 секунд приходят одним сообщением. Перезагрузка хоста даст одно-два сообщения, а не двадцать. Каждое сообщение подписано `container-notify 1.3.0 · имя хоста`, поэтому одного бота хватит на все серверы, и видно, какая версия написала.
 
 <a id="ru-what-you-need"></a>
 ## 📦 Что нужно
@@ -277,6 +286,8 @@ docker compose pull && docker compose up -d
 sudo container-notify update     # обновить сейчас, с отчётом: ✅ обновлён, ↩️ откат, ❌ ошибка
 ```
 
+Отчёт начинается с итога (`обновлено 1, откатов 0, ошибок 0`), у каждого обновлённого контейнера есть старый и новый digest. В сообщении 🆕 они тоже есть; с Podman для нового digest нужен `skopeo`, без него в строке будет `→ новый`.
+
 Хотите каждый день в 07:00?
 
 ```sh
@@ -308,6 +319,8 @@ sudo ./install.sh --auto-update
 | `ENGINE` | выбирает установщик | `docker` или `podman`, один на хост |
 | `PRE_UPDATE_HOOK` | | команда перед `container-notify update` |
 
+**Шлюз алертов, по желанию.** Если есть `/usr/local/sbin/tv-send` и непустой `/etc/telegram-visord.env`, сообщения уходят через этот клиент (`tv-send -s "container-notify 1.3.0" -l warn|info`, HTML на stdin): очередь и подпись берёт на себя ваш шлюз. Если `tv-send` не справился, сообщение уходит напрямую в Telegram, как обычно. Без этих файлов ничего не меняется, и ничего из этого вам не нужно.
+
 <a id="ru-commands"></a>
 ## 🛠️ Команды
 
@@ -315,6 +328,7 @@ sudo ./install.sh --auto-update
 sudo container-notify test              # тестовое сообщение
 sudo container-notify check-updates     # проверить новые образы сейчас
 sudo container-notify update            # только Podman
+container-notify --version              # root не нужен
 journalctl -u container-notify-events -f
 systemctl list-timers container-notify-updates
 ```
@@ -325,7 +339,7 @@ systemctl list-timers container-notify-updates
 - **Скрипт работает от root.** Иначе никак: это нужно для событий контейнеров root и для `podman auto-update`. Поэтому он короткий, его можно прочитать за несколько минут.
 - **Нет открытых портов, и сокет Docker не отдаётся контейнеру.** Контейнер с сокетом это тот же root, только менее заметный.
 - У файла настроек права `600`. Токен передаётся в `curl` через stdin, в списке процессов его не видно.
-- В сообщениях есть имена контейнеров, образов и хоста. Они уходят только в ваш чат Telegram.
+- В сообщениях есть имена контейнеров, образов и хоста. Они уходят только в ваш чат Telegram (или в ваш шлюз алертов, если он есть).
 - Bash читает файл настроек как код, поэтому не давайте другим пользователям права на запись в него.
 
 <a id="ru-remove"></a>
