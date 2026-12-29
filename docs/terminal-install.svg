@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="436" viewBox="0 0 1000 436">
+  <!-- Animated terminal: the installer of version 1.3.0 (its questions and output), the test message and the timer; host and chat ID are examples. Default and prefers-reduced-motion = the last frame -->
+  <style>
+    .cover { transform: translate(0px, 360px); }
+    .fin { opacity: 1; }
+    .t0 { transform: translate(725.5px, 0px); }
+    .c0 { opacity: 0; }
+    .t1 { transform: translate(152.3px, 0px); }
+    .c1 { opacity: 0; }
+    .t2 { transform: translate(396.8px, 0px); }
+    .c2 { opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .cover { animation: cover 21.3s step-end infinite; }
+      .fin { animation: fin 21.3s step-end infinite; }
+      .blink { animation: blink 1s step-end infinite; }
+      .t0 { animation: t0 21.3s linear infinite; }
+      .c0 { animation: c0 21.3s step-end infinite; }
+      .t1 { animation: t1 21.3s linear infinite; }
+      .c1 { animation: c1 21.3s step-end infinite; }
+      .t2 { animation: t2 21.3s linear infinite; }
+      .c2 { animation: c2 21.3s step-end infinite; }
+    }
+    @keyframes cover { 0% { transform: translate(0px, 0px); } 3.76% { transform: translate(0px, 20px); } 24.51% { transform: translate(0px, 40px); } 33.02% { transform: translate(0px, 60px); } 34.06% { transform: translate(0px, 80px); } 35.09% { transform: translate(0px, 100px); } 36.12% { transform: translate(0px, 120px); } 37.15% { transform: translate(0px, 140px); } 38.19% { transform: translate(0px, 160px); } 39.22% { transform: translate(0px, 180px); } 40.25% { transform: translate(0px, 200px); } 41.29% { transform: translate(0px, 220px); } 42.32% { transform: translate(0px, 240px); } 43.35% { transform: translate(0px, 260px); } 44.38% { transform: translate(0px, 280px); } 52.93% { transform: translate(0px, 300px); } 67.16% { transform: translate(0px, 320px); } 68.20% { transform: translate(0px, 340px); } 76.74% { transform: translate(0px, 360px); } 100% { transform: translate(0px, 360px); } }
+    @keyframes fin { 0% { opacity: 0; } 76.74% { opacity: 1; } 100% { opacity: 1; } }
+    @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+    @keyframes t0 { 0%, 6.10% { transform: translate(0px, 0px); animation-timing-function: steps(85, end); } 22.86%, 100% { transform: translate(725.5px, 0px); } }
+    @keyframes c0 { 0% { opacity: 1; } 24.27% { opacity: 0; } 100% { opacity: 0; } }
+    @keyframes t1 { 0%, 26.85% { transform: translate(0px, 0px); animation-timing-function: steps(17, end); } 30.21%, 100% { transform: translate(152.3px, 0px); } }
+    @keyframes c1 { 0% { opacity: 1; } 31.62% { opacity: 0; } 100% { opacity: 0; } }
+    @keyframes t2 { 0%, 55.28% { transform: translate(0px, 0px); animation-timing-function: steps(46, end); } 64.35%, 100% { transform: translate(396.8px, 0px); } }
+    @keyframes c2 { 0% { opacity: 1; } 65.76% { opacity: 0; } 100% { opacity: 0; } }
+  </style>
+  <defs>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2157"/><stop offset="1" stop-color="#1b1640"/></linearGradient>
+    <linearGradient id="tedge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9a5a"/><stop offset="0.5" stop-color="#9a5be0"/><stop offset="1" stop-color="#4aa8ff"/>
+    </linearGradient>
+    <clipPath id="win"><rect width="1000" height="436" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#win)">
+    <rect width="1000" height="436" fill="#0e0b1f"/>
+  <g font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve">
+    <text x="24" y="70" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff">git clone -q https://github.com/play4cake/container-notify.git &amp;&amp; cd container-notify</tspan></text>
+    <text x="24" y="90" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff">sudo ./install.sh</tspan></text>
+    <text x="24.0" y="110" fill="#f1eeff" xml:space="preserve" style="white-space:pre">Telegram bot token (not shown): </text>
+    <text x="24.0" y="130" fill="#f1eeff" xml:space="preserve" style="white-space:pre">Telegram chat ID: </text>
+    <text x="175.7" y="130" fill="#ffe08a" xml:space="preserve" style="white-space:pre">-1001234567890</text>
+    <text x="24.0" y="150" fill="#f1eeff" xml:space="preserve" style="white-space:pre">Name of this host in messages [server-1]: </text>
+    <text x="24.0" y="170" fill="#f1eeff" xml:space="preserve" style="white-space:pre">Language, en or ru [en]: </text>
+    <text x="234.8" y="170" fill="#ffe08a" xml:space="preserve" style="white-space:pre">en</text>
+    <text x="24.0" y="190" fill="#7cc4ff" xml:space="preserve" style="white-space:pre">==&gt; settings saved to /etc/container-notify.env</text>
+    <text x="24.0" y="210" fill="#a99be0" xml:space="preserve" style="white-space:pre">Created symlink /etc/systemd/system/multi-user.target.wants/container-notify-events.service → /etc/systemd/syste</text>
+    <text x="24.0" y="230" fill="#a99be0" xml:space="preserve" style="white-space:pre">m/container-notify-events.service.</text>
+    <text x="24.0" y="250" fill="#a99be0" xml:space="preserve" style="white-space:pre">Created symlink /etc/systemd/system/timers.target.wants/container-notify-updates.timer → /etc/systemd/system/con</text>
+    <text x="24.0" y="270" fill="#a99be0" xml:space="preserve" style="white-space:pre">tainer-notify-updates.timer.</text>
+    <text x="24.0" y="290" fill="#f1eeff" xml:space="preserve" style="white-space:pre">container-notify 1.3.0: test - test message</text>
+    <text x="24.0" y="310" fill="#5ee38a" font-weight="bold" xml:space="preserve" style="white-space:pre">sent</text>
+    <text x="24.0" y="330" fill="#5ee38a" xml:space="preserve" style="white-space:pre">Done. Logs: journalctl -u container-notify-events -f</text>
+    <text x="24" y="350" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff">systemctl list-timers container-notify-updates</tspan></text>
+    <text x="24.0" y="370" fill="#a99be0" xml:space="preserve" style="white-space:pre">NEXT                        LEFT LAST PASSED UNIT                           ACTIVATES</text>
+    <text x="24.0" y="390" fill="#f1eeff" xml:space="preserve" style="white-space:pre">Tue 2026-12-29 10:12:41 UTC  19h -         - container-notify-updates.timer container-notify-updates.service</text>
+    <text x="24" y="410" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff"></tspan></text>
+  </g>
+    <g class="t0"><rect x="39.9" y="56" width="1000" height="19" fill="#0e0b1f"/><g class="c0"><rect class="blink" x="40.9" y="57" width="8.4" height="17" fill="#c9b8ff"/></g></g>
+    <g class="t1"><rect x="39.9" y="76" width="1000" height="19" fill="#0e0b1f"/><g class="c1"><rect class="blink" x="40.9" y="77" width="8.4" height="17" fill="#c9b8ff"/></g></g>
+    <g class="t2"><rect x="39.9" y="336" width="1000" height="19" fill="#0e0b1f"/><g class="c2"><rect class="blink" x="40.9" y="337" width="8.4" height="17" fill="#c9b8ff"/></g></g>
+    <g class="fin"><rect class="blink" x="40.9" y="397" width="8.4" height="17" fill="#c9b8ff"/></g>
+    <rect class="cover" x="0" y="55" width="1000" height="476" fill="#0e0b1f"/>
+    <rect width="1000" height="40" fill="url(#bar)"/>
+    <rect y="40" width="1000" height="1" fill="#3a2f72"/>
+  </g>
+  <circle cx="22" cy="20" r="6.5" fill="#ff5f57"/><circle cx="42" cy="20" r="6.5" fill="#febc2e"/><circle cx="62" cy="20" r="6.5" fill="#28c840"/>
+  <text x="500" y="25" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#a99be0" text-anchor="middle" xml:space="preserve">user@server-1: ~/container-notify</text>
+  <rect x="834" y="10" width="152" height="20" rx="10" fill="#120f26" stroke="#9a5be0" stroke-opacity="0.6"/>
+  <text x="909.934" y="24" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#d9d2ff" text-anchor="middle" xml:space="preserve">container-notify 1.3.0</text>
+  <rect x="1" y="1" width="998" height="434" rx="13" fill="none" stroke="url(#tedge)" stroke-opacity="0.55" stroke-width="2"/>
+</svg>

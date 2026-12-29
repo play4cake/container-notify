@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="396" viewBox="0 0 1000 396">
+  <!-- Terminal: check-updates and update on a Podman host, output of version 1.3.0; images, digests and the hook are examples -->
+  <defs>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2157"/><stop offset="1" stop-color="#1b1640"/></linearGradient>
+    <linearGradient id="tedge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9a5a"/><stop offset="0.5" stop-color="#9a5be0"/><stop offset="1" stop-color="#4aa8ff"/>
+    </linearGradient>
+    <clipPath id="win"><rect width="1000" height="396" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#win)">
+    <rect width="1000" height="396" fill="#0e0b1f"/>
+  <g font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve">
+    <text x="24" y="70" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff">container-notify --version</tspan></text>
+    <text x="24.0" y="90" fill="#f1eeff" xml:space="preserve" style="white-space:pre">container-notify 1.3.0</text>
+    <text x="24" y="110" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff">sudo container-notify check-updates</tspan></text>
+    <text x="24.0" y="130" fill="#f1eeff" xml:space="preserve" style="white-space:pre">container-notify 1.3.0: check-updates - looking for newer images in the registries</text>
+    <text x="24.0" y="150" fill="#ffffff" font-weight="bold" xml:space="preserve" style="white-space:pre">db</text>
+    <text x="40.9" y="150" fill="#f1eeff" xml:space="preserve" style="white-space:pre">  docker.io/library/postgres:18  </text>
+    <text x="319.1" y="150" fill="#a99be0" xml:space="preserve" style="white-space:pre">b6d20f8e14ac</text>
+    <text x="420.2" y="150" fill="#f1eeff" xml:space="preserve" style="white-space:pre"> → </text>
+    <text x="445.5" y="150" fill="#ffe08a" xml:space="preserve" style="white-space:pre">e19c7a3052fd</text>
+    <text x="24.0" y="170" fill="#ffffff" font-weight="bold" xml:space="preserve" style="white-space:pre">web</text>
+    <text x="49.3" y="170" fill="#f1eeff" xml:space="preserve" style="white-space:pre">  docker.io/library/nginx:1.27  </text>
+    <text x="319.1" y="170" fill="#a99be0" xml:space="preserve" style="white-space:pre">3f1a9c0d2b7e</text>
+    <text x="420.2" y="170" fill="#f1eeff" xml:space="preserve" style="white-space:pre"> → </text>
+    <text x="445.5" y="170" fill="#ffe08a" xml:space="preserve" style="white-space:pre">8c4e51a07d93</text>
+    <text x="24" y="190" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff">sudo container-notify update</tspan></text>
+    <text x="24.0" y="210" fill="#f1eeff" xml:space="preserve" style="white-space:pre">container-notify 1.3.0: update - [PRE_UPDATE_HOOK] -&gt; podman auto-update -&gt; report</text>
+    <text x="24.0" y="230" fill="#7cc4ff" xml:space="preserve" style="white-space:pre">==&gt; PRE_UPDATE_HOOK: /usr/local/sbin/backup.sh</text>
+    <text x="24.0" y="250" font-family="Noto Color Emoji, sans-serif" font-size="13">✅</text>
+    <text x="49.3" y="250" fill="#ffffff" font-weight="bold" xml:space="preserve" style="white-space:pre">web</text>
+    <text x="74.6" y="250" fill="#f1eeff" xml:space="preserve" style="white-space:pre"> — </text>
+    <text x="99.9" y="250" fill="#5ee38a" xml:space="preserve" style="white-space:pre">updated</text>
+    <text x="158.9" y="250" fill="#f1eeff" xml:space="preserve" style="white-space:pre">  (nginx:1.27)  </text>
+    <text x="293.8" y="250" fill="#a99be0" xml:space="preserve" style="white-space:pre">3f1a9c0d2b7e</text>
+    <text x="394.9" y="250" fill="#f1eeff" xml:space="preserve" style="white-space:pre"> → </text>
+    <text x="420.2" y="250" fill="#ffe08a" xml:space="preserve" style="white-space:pre">8c4e51a07d93</text>
+    <text x="24.0" y="270" font-family="Noto Color Emoji, sans-serif" font-size="13">↩️</text>
+    <text x="49.3" y="270" fill="#ffffff" font-weight="bold" xml:space="preserve" style="white-space:pre">db</text>
+    <text x="66.2" y="270" fill="#f1eeff" xml:space="preserve" style="white-space:pre"> — </text>
+    <text x="91.4" y="270" fill="#ffb84d" xml:space="preserve" style="white-space:pre">the new image did not start, rolled back</text>
+    <text x="428.6" y="270" fill="#f1eeff" xml:space="preserve" style="white-space:pre">  (postgres:18)  still on </text>
+    <text x="647.8" y="270" fill="#a99be0" xml:space="preserve" style="white-space:pre">b6d20f8e14ac</text>
+    <text x="24.0" y="290" fill="#d9d2ff" xml:space="preserve" style="white-space:pre">↳ why: journalctl -u db.service -n 50</text>
+    <text x="24" y="310" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff">sudo container-notify check-updates</tspan></text>
+    <text x="24.0" y="330" fill="#f1eeff" xml:space="preserve" style="white-space:pre">container-notify 1.3.0: check-updates - looking for newer images in the registries</text>
+    <text x="24.0" y="350" fill="#ffffff" font-weight="bold" xml:space="preserve" style="white-space:pre">db</text>
+    <text x="40.9" y="350" fill="#f1eeff" xml:space="preserve" style="white-space:pre">  docker.io/library/postgres:18  </text>
+    <text x="319.1" y="350" fill="#a99be0" xml:space="preserve" style="white-space:pre">b6d20f8e14ac</text>
+    <text x="420.2" y="350" fill="#f1eeff" xml:space="preserve" style="white-space:pre"> → </text>
+    <text x="445.5" y="350" fill="#ffe08a" xml:space="preserve" style="white-space:pre">e19c7a3052fd</text>
+    <text x="24" y="370" xml:space="preserve" style="white-space:pre"><tspan fill="#5ee38a" font-weight="bold">$</tspan> <tspan fill="#ffffff"></tspan></text>
+  </g>
+    <rect x="40.9" y="357" width="8.4" height="17" fill="#c9b8ff"/>
+    <rect width="1000" height="40" fill="url(#bar)"/>
+    <rect y="40" width="1000" height="1" fill="#3a2f72"/>
+  </g>
+  <circle cx="22" cy="20" r="6.5" fill="#ff5f57"/><circle cx="42" cy="20" r="6.5" fill="#febc2e"/><circle cx="62" cy="20" r="6.5" fill="#28c840"/>
+  <text x="500" y="25" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#a99be0" text-anchor="middle" xml:space="preserve">user@server-2: ~</text>
+  <rect x="834" y="10" width="152" height="20" rx="10" fill="#120f26" stroke="#9a5be0" stroke-opacity="0.6"/>
+  <text x="909.934" y="24" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#d9d2ff" text-anchor="middle" xml:space="preserve">container-notify 1.3.0</text>
+  <rect x="1" y="1" width="998" height="394" rx="13" fill="none" stroke="url(#tedge)" stroke-opacity="0.55" stroke-width="2"/>
+</svg>

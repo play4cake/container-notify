@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- README: a short overview, new pictures (chats, terminals, a diagram) and one row of badges.
+
 ## 1.3.0 — 2026-12-28
 
 You can see the version, and every message says more.
