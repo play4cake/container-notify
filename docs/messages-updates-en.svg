@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="700" viewBox="0 0 760 700">
+  <!-- Example chat, texts as UI_LANG=en of version 1.3.0 writes them; hosts, containers and numbers are examples -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120f26"/><stop offset="0.6" stop-color="#1d1740"/><stop offset="1" stop-color="#2a2159"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2157"/><stop offset="1" stop-color="#1a1539"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4aa8ff"/><stop offset="1" stop-color="#9a5be0"/>
+    </linearGradient>
+    <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="1.2" fill="#b9a8ff"/></pattern>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="135%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#05030f" flood-opacity="0.5"/>
+    </filter>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#9d8fe6"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#5ee38a"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ffb84d"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#7cc4ff"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ff6f7d"/></marker>
+  </defs>
+  <rect width="760" height="700" rx="16" fill="url(#bg)"/>
+  <rect width="760" height="700" rx="16" fill="url(#dots)" opacity="0.13"/>
+  <path d="M0 16 A16 16 0 0 1 16 0 H744 A16 16 0 0 1 760 16 V64 H0 Z" fill="#1b1640"/>
+  <rect y="64" width="760" height="1" fill="#3a2f72"/>
+  <circle cx="40" cy="32" r="21" fill="url(#edge)"/>
+  <text x="28" y="40" font-family="Noto Color Emoji, sans-serif" font-size="20">🔔</text>
+  <text x="74" y="29" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="16" fill="#ffffff" font-weight="bold" xml:space="preserve">container-notify</text>
+  <text x="74" y="49" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#a99be0" xml:space="preserve">bot</text>
+  <text x="736" y="39" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#8f82c8" text-anchor="end" xml:space="preserve">example</text>
+  <rect x="72" y="84" width="656" height="185" rx="16" fill="url(#card)" stroke="#3a2f72" filter="url(#sh)"/>
+  <rect x="82" y="98" width="3.5" height="157" rx="1.7" fill="#ffb84d"/>
+  <text x="96" y="116" font-family="Noto Color Emoji, sans-serif" font-size="15.5">⬆️</text>
+  <text x="122.15" y="116" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">image update: updated 1, rolled back 1, failed 0 (of 6 with auto-update)</text>
+  <text x="96" y="140" font-family="Noto Color Emoji, sans-serif" font-size="15.5">✅</text>
+  <text x="122.15" y="140" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">web — updated  (nginx:1.27)  3f1a9c0d2b7e → 8c4e51a07d93</text>
+  <text x="96" y="164" font-family="Noto Color Emoji, sans-serif" font-size="15.5">↩️</text>
+  <text x="122.15" y="164" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">db — the new image did not start, rolled back  (postgres:18)  still on</text>
+  <text x="122.15" y="188" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">b6d20f8e14ac</text>
+  <text x="96" y="212" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#c8bdf2" xml:space="preserve">↳ why: journalctl -u db.service -n 50</text>
+  <text x="96" y="243" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#a99be0" font-style="italic" xml:space="preserve">container-notify 1.3.0 · server-2</text>
+  <text x="714" y="257" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12" fill="#8f82c8" text-anchor="end" xml:space="preserve">07:01</text>
+  <text x="652" y="257" font-family="Noto Color Emoji, sans-serif" font-size="12">🔊</text>
+  <circle cx="44" cy="251" r="16" fill="url(#edge)"/>
+  <text x="35" y="257" font-family="Noto Color Emoji, sans-serif" font-size="16">🔔</text>
+  <rect x="72" y="283" width="656" height="161" rx="16" fill="url(#card)" stroke="#3a2f72" filter="url(#sh)"/>
+  <rect x="82" y="297" width="3.5" height="133" rx="1.7" fill="#4aa8ff"/>
+  <text x="96" y="315" font-family="Noto Color Emoji, sans-serif" font-size="15.5">🆕</text>
+  <text x="122.15" y="315" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">still not updated: 1 (docker), a reminder every 7 days</text>
+  <text x="96" y="339" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">cache  redis:8  a07b2c9e41d5 → 5d92e0f1c3a8</text>
+  <text x="96" y="363" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#c8bdf2" xml:space="preserve">↳ to update: docker compose pull &amp;&amp; docker compose up -d</text>
+  <text x="96" y="387" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#c8bdf2" xml:space="preserve">↳ I will say it again when the list changes, or in 7 days</text>
+  <text x="96" y="418" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#a99be0" font-style="italic" xml:space="preserve">container-notify 1.3.0 · server-1</text>
+  <text x="714" y="432" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12" fill="#8f82c8" text-anchor="end" xml:space="preserve">10:14</text>
+  <text x="652" y="432" font-family="Noto Color Emoji, sans-serif" font-size="12">🔕</text>
+  <circle cx="44" cy="426" r="16" fill="url(#edge)"/>
+  <text x="35" y="432" font-family="Noto Color Emoji, sans-serif" font-size="16">🔔</text>
+  <rect x="72" y="458" width="656" height="89" rx="16" fill="url(#card)" stroke="#3a2f72" filter="url(#sh)"/>
+  <rect x="82" y="472" width="3.5" height="61" rx="1.7" fill="#4aa8ff"/>
+  <text x="96" y="490" font-family="Noto Color Emoji, sans-serif" font-size="15.5">🔔</text>
+  <text x="122.15" y="490" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">watching (podman): 12 of 14 containers running, 8 with a healthcheck</text>
+  <text x="96" y="521" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#a99be0" font-style="italic" xml:space="preserve">container-notify 1.3.0 · server-2</text>
+  <text x="714" y="535" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12" fill="#8f82c8" text-anchor="end" xml:space="preserve">18:26</text>
+  <text x="652" y="535" font-family="Noto Color Emoji, sans-serif" font-size="12">🔕</text>
+  <circle cx="44" cy="529" r="16" fill="url(#edge)"/>
+  <text x="35" y="535" font-family="Noto Color Emoji, sans-serif" font-size="16">🔔</text>
+  <rect x="72" y="561" width="656" height="113" rx="16" fill="url(#card)" stroke="#3a2f72" filter="url(#sh)"/>
+  <rect x="82" y="575" width="3.5" height="85" rx="1.7" fill="#ff6f7d"/>
+  <text x="96" y="593" font-family="Noto Color Emoji, sans-serif" font-size="15.5">❌</text>
+  <text x="122.15" y="593" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15.5" fill="#f1eeff" xml:space="preserve">update NOT started: PRE_UPDATE_HOOK failed (exit 1)</text>
+  <text x="96" y="617" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#c8bdf2" xml:space="preserve">↳ no image was touched; check the hook and run container-notify update again</text>
+  <text x="96" y="648" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#a99be0" font-style="italic" xml:space="preserve">container-notify 1.3.0 · server-2</text>
+  <text x="714" y="662" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12" fill="#8f82c8" text-anchor="end" xml:space="preserve">07:00</text>
+  <text x="652" y="662" font-family="Noto Color Emoji, sans-serif" font-size="12">🔊</text>
+  <circle cx="44" cy="656" r="16" fill="url(#edge)"/>
+  <text x="35" y="662" font-family="Noto Color Emoji, sans-serif" font-size="16">🔔</text>
+</svg>

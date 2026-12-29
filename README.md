@@ -3,12 +3,13 @@
 <p align="center"><a href="#english">🇬🇧 English</a> · <a href="#russian">🇷🇺 Русский</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white" alt="Docker">
-  <img src="https://img.shields.io/badge/Podman-ready-892CA0?logo=podman&logoColor=white" alt="Podman">
-  <img src="https://img.shields.io/badge/Telegram-messages-26A5E4?logo=telegram&logoColor=white" alt="Telegram">
-  <img src="https://img.shields.io/badge/systemd-service-30d475?logo=linux&logoColor=white" alt="systemd">
-  <img src="https://img.shields.io/badge/bash-5+-4EAA25?logo=gnubash&logoColor=white" alt="bash 5+">
-  <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT">
+  <a href="https://github.com/play4cake/container-notify/releases"><img src="https://img.shields.io/github/v/release/play4cake/container-notify?style=flat-square&amp;color=7cc4ff&amp;labelColor=231b4a" alt="Release"></a>
+  <a href="https://github.com/play4cake/container-notify/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/play4cake/container-notify/ci.yml?branch=main&amp;label=CI&amp;style=flat-square&amp;labelColor=231b4a" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/play4cake/container-notify?style=flat-square&amp;color=a99be0&amp;labelColor=231b4a" alt="License: MIT"></a>
+  <img src="docs/badges/docker-podman.svg" alt="Works with Docker and Podman">
+  <img src="docs/badges/telegram.svg" alt="Telegram messages">
+  <img src="docs/badges/systemd.svg" alt="systemd service and timer">
+  <img src="docs/badges/bash.svg" alt="One bash script, bash 5+">
 </p>
 
 <a id="contents"></a>
@@ -39,6 +40,14 @@ A container crashed at night, and you find out in the morning? This small script
 
 It is one bash script and a systemd service. It works with **Docker** and **Podman**, opens no ports and needs no dashboard.
 
+| | |
+|---|---|
+| 👀 **Watches** | crashes, restarts, out of memory, health, failed Quadlet units; newer images once a day |
+| 🐳 **Engines** | Docker or Podman, one per host, rootful containers |
+| ⚙️ **Runs as** | a root systemd service and a daily timer on the host, not in a container |
+| 💬 **Writes to** | your Telegram chat, in English or Russian; optionally through your own alert gateway |
+| ✋ **Changes** | nothing by itself: Podman images are updated only if you ask for it |
+
 <p align="center"><img src="docs/example-en.png" alt="Example messages" width="70%"></p>
 
 <a id="en-what-it-tells"></a>
@@ -57,9 +66,13 @@ It is one bash script and a systemd service. It works with **Docker** and **Podm
 
 A healthcheck that fails for a moment stays silent: both health messages come only when the state lasts 2 minutes (`HEALTH_DELAY`).
 
+<p align="center"><img src="docs/messages-problems-en.png" alt="Telegram chat: a container out of memory, a crash without a restart, a container that keeps restarting, a failed Quadlet unit, and a container that is healthy again" width="80%"><br><sub>Problems come with sound (🔊), good news is silent (🔕). Two servers write to one chat. Example data.</sub></p>
+
 Each line tells you more than the event: the image (`nginx:1.27`), what the exit code means (`exit 139 = SIGSEGV`), how many times in a row it happened (`3rd time in 7 min`), how long a container was unhealthy, and a `↳` line with the command to look further (`↳ logs: docker logs --tail 50 web`).
 
 Events within 10 seconds go in one message. A reboot of the host gives you one or two messages and not twenty. Every message is signed `container-notify 1.3.0 · host name`, so one bot can serve all your servers and you see which version wrote it.
+
+<p align="center"><img src="docs/how-it-works.png" alt="How it works: the event stream, the health poll and failed units go through six steps into one message to Telegram or an optional gateway; a daily timer compares image digests; an optional Podman update makes a report" width="100%"></p>
 
 <a id="en-what-you-need"></a>
 ## 📦 What you need
@@ -88,6 +101,8 @@ sudo ./install.sh
 ```
 
 The installer asks for the token, the chat ID, a name for this host and the language (`en` or `ru`). Then it sends a test message. The settings go to `/etc/container-notify.env`, only root can read it.
+
+<p align="center"><img src="docs/terminal-install.svg" alt="Animated terminal: git clone, the four questions of install.sh, the test message and the daily timer" width="90%"><br><sub>The first install, from <code>git clone</code> to the timer. Example data. A still frame: <a href="docs/terminal-install.png">terminal-install.png</a>.</sub></p>
 
 No questions, for scripts: put the file there first.
 
@@ -118,6 +133,10 @@ sudo container-notify update     # update now, with a report: ✅ updated, ↩�
 ```
 
 The report starts with the totals (`updated 1, rolled back 0, failed 0`) and shows the old and the new digest of each updated container. The 🆕 message shows them too; with Podman the new digest needs `skopeo`, without it the line says `→ new`.
+
+<p align="center"><img src="docs/terminal-update.png" alt="Terminal: check-updates finds two newer images, update runs the hook, updates one container and rolls the other back" width="90%"><br><sub><code>check-updates</code>, then <code>update</code> with a hook: one container is updated, the other one is rolled back by Podman. Example data.</sub></p>
+
+<p align="center"><img src="docs/messages-updates-en.png" alt="Telegram chat: an update report with one rollback, a reminder about an old image, the start of the service, and an update stopped by the hook" width="80%"><br><sub>The same report in Telegram, a reminder after 7 days, the hello after a reboot, and an update that the hook stopped.</sub></p>
 
 Want it every day at 07:00?
 
@@ -208,6 +227,14 @@ Found a bug? Open an [issue](https://github.com/play4cake/container-notify/issue
 
 Это один bash-скрипт и служба systemd. Он работает с **Docker** и **Podman**, не открывает портов, и панель управления ему не нужна.
 
+| | |
+|---|---|
+| 👀 **Следит** | падения, перезапуски, нехватка памяти, здоровье, упавшие Quadlet-юниты; раз в день — новые образы |
+| 🐳 **Движок** | Docker или Podman, один на хост, контейнеры от root |
+| ⚙️ **Работает как** | служба systemd от root и ежедневный таймер на хосте, не в контейнере |
+| 💬 **Пишет** | в ваш чат Telegram, по-русски или по-английски; по желанию через ваш шлюз алертов |
+| ✋ **Меняет** | сам ничего: образы Podman обновляются, только если вы об этом попросите |
+
 <p align="center"><img src="docs/example-ru.png" alt="Пример сообщений" width="70%"></p>
 
 <a id="ru-what-it-tells"></a>
@@ -226,9 +253,13 @@ Found a bug? Open an [issue](https://github.com/play4cake/container-notify/issue
 
 Если healthcheck сбоит на минуту, бот молчит: оба сообщения о здоровье приходят, только когда состояние держится 2 минуты (`HEALTH_DELAY`).
 
+<p align="center"><img src="docs/messages-problems-ru.png" alt="Чат Telegram: контейнеру не хватило памяти, контейнер упал и не поднялся, контейнер постоянно перезапускается, упал Quadlet-юнит, контейнер снова healthy" width="80%"><br><sub>Проблемы приходят со звуком (🔊), хорошие новости тихо (🔕). Два сервера пишут в один чат. Данные вымышленные.</sub></p>
+
 В каждой строке больше, чем само событие: образ (`nginx:1.27`), что значит код выхода (`exit 139 = SIGSEGV`), какой раз подряд (`3-й раз за 7 мин`), сколько контейнер был unhealthy, и строка `↳` с командой, куда смотреть дальше (`↳ логи: docker logs --tail 50 web`).
 
 События за 10 секунд приходят одним сообщением. Перезагрузка хоста даст одно-два сообщения, а не двадцать. Каждое сообщение подписано `container-notify 1.3.0 · имя хоста`, поэтому одного бота хватит на все серверы, и видно, какая версия написала.
+
+<p align="center"><img src="docs/how-it-works.png" alt="Как работает: поток событий, опрос здоровья и упавшие юниты проходят шесть шагов и становятся одним сообщением в Telegram или в необязательный шлюз; раз в день таймер сравнивает digest образов; обновление Podman по желанию присылает отчёт" width="100%"><br><sub>Схема (подписи на английском)</sub></p>
 
 <a id="ru-what-you-need"></a>
 ## 📦 Что нужно
@@ -257,6 +288,8 @@ sudo ./install.sh
 ```
 
 Установщик спросит токен, ID чата, имя этого хоста и язык (`en` или `ru`), а потом отправит тестовое сообщение. Настройки лягут в `/etc/container-notify.env`, прочитать его сможет только root.
+
+<p align="center"><img src="docs/terminal-install.svg" alt="Анимированный терминал: git clone, четыре вопроса install.sh, тестовое сообщение и ежедневный таймер" width="90%"><br><sub>Первая установка, от <code>git clone</code> до таймера. Данные вымышленные. Статичный кадр: <a href="docs/terminal-install.png">terminal-install.png</a>.</sub></p>
 
 Без вопросов, для скриптов: сначала положите файл на место.
 
@@ -287,6 +320,10 @@ sudo container-notify update     # обновить сейчас, с отчёт�
 ```
 
 Отчёт начинается с итога (`обновлено 1, откатов 0, ошибок 0`), у каждого обновлённого контейнера есть старый и новый digest. В сообщении 🆕 они тоже есть; с Podman для нового digest нужен `skopeo`, без него в строке будет `→ новый`.
+
+<p align="center"><img src="docs/terminal-update.png" alt="Терминал: check-updates находит два новых образа, update запускает хук, обновляет один контейнер и откатывает другой" width="90%"><br><sub><code>check-updates</code>, потом <code>update</code> с хуком: один контейнер обновлён, второй Podman откатил (<code>UI_LANG=en</code>). Данные вымышленные.</sub></p>
+
+<p align="center"><img src="docs/messages-updates-ru.png" alt="Чат Telegram: отчёт об обновлении с одним откатом, напоминание о старом образе, запуск наблюдения и обновление, которое остановил хук" width="80%"><br><sub>Такой же отчёт в Telegram, напоминание через 7 дней, сообщение о запуске после перезагрузки и обновление, которое остановил хук.</sub></p>
 
 Хотите каждый день в 07:00?
 

@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="820" viewBox="0 0 1260 820">
+  <!-- How container-notify 1.3.0 works: events, health poll and failed units become one batched message; a timer looks for newer images -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120f26"/><stop offset="0.6" stop-color="#1d1740"/><stop offset="1" stop-color="#2a2159"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2157"/><stop offset="1" stop-color="#1a1539"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4aa8ff"/><stop offset="1" stop-color="#9a5be0"/>
+    </linearGradient>
+    <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="1.2" fill="#b9a8ff"/></pattern>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="135%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#05030f" flood-opacity="0.5"/>
+    </filter>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#9d8fe6"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#5ee38a"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ffb84d"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#7cc4ff"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ff6f7d"/></marker>
+  </defs>
+  <rect width="1260" height="820" rx="16" fill="url(#bg)"/>
+  <rect width="1260" height="820" rx="16" fill="url(#dots)" opacity="0.13"/>
+  <text x="40" y="48" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="26" fill="#ffffff" font-weight="bold" xml:space="preserve">How container-notify works</text>
+  <rect x="40" y="58" width="120" height="3" rx="1.5" fill="url(#edge)"/>
+  <text x="40" y="84" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" fill="#a99be0" xml:space="preserve">one bash script on the host: a service that listens all the time and a daily timer · times are the defaults</text>
+  <rect x="20" y="100" width="1220" height="400" rx="18" fill="#ffffff" fill-opacity="0.025" stroke="#b9a8ff" stroke-opacity="0.14"/>
+  <text x="36" y="126" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#7cc4ff" font-weight="bold" letter-spacing="1.5" xml:space="preserve">EVENTS · container-notify-events.service, always on</text>
+  <path d="M336 190 H416" fill="none" stroke="#9d8fe6" stroke-width="2" marker-end="url(#ap)"/>
+  <path d="M336 298 H416" fill="none" stroke="#9d8fe6" stroke-width="2" marker-end="url(#ap)"/>
+  <path d="M336 416 H416" fill="none" stroke="#9d8fe6" stroke-width="2" marker-end="url(#ap)"/>
+  <path d="M820 200 H916" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#ab)"/>
+  <path d="M820 322 H916" fill="none" stroke="#9d8fe6" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#ap)"/>
+  <path d="M820 430 H916" fill="none" stroke="#ffb84d" stroke-width="2" marker-end="url(#ao)"/>
+  <rect x="20" y="520" width="1220" height="276" rx="18" fill="#ffffff" fill-opacity="0.025" stroke="#b9a8ff" stroke-opacity="0.14"/>
+  <text x="36" y="546" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#ffb84d" font-weight="bold" letter-spacing="1.5" xml:space="preserve">NEW IMAGES · a timer, once a day</text>
+  <path d="M276 610 H332" fill="none" stroke="#ffb84d" stroke-width="2" marker-end="url(#ao)"/>
+  <path d="M666 610 H722" fill="none" stroke="#ffb84d" stroke-width="2" marker-end="url(#ao)"/>
+  <path d="M966 610 H1022" fill="none" stroke="#ffb84d" stroke-width="2" marker-end="url(#ao)"/>
+  <path d="M276 730 H332" fill="none" stroke="#9d8fe6" stroke-width="2" marker-end="url(#ap)"/>
+  <path d="M576 730 H632" fill="none" stroke="#9d8fe6" stroke-width="2" marker-end="url(#ap)"/>
+  <path d="M966 730 H1022" fill="none" stroke="#9d8fe6" stroke-width="2" marker-end="url(#ap)"/>
+  <rect x="36" y="144" width="300" height="92" rx="14" fill="url(#card)" stroke="#4aa8ff" stroke-width="2" filter="url(#sh)"/>
+  <text x="50" y="177" font-family="Noto Color Emoji, sans-serif" font-size="21">📡</text>
+  <text x="86" y="172" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Event stream</text>
+  <text x="86" y="191" font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="12" fill="#ffe08a" xml:space="preserve">docker | podman events</text>
+  <text x="86" y="210" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">start, die, oom, health_status</text>
+  <rect x="36" y="252" width="300" height="92" rx="14" fill="url(#card)" stroke="#4aa8ff" stroke-width="2" filter="url(#sh)"/>
+  <text x="50" y="285" font-family="Noto Color Emoji, sans-serif" font-size="21">🩺</text>
+  <text x="86" y="280" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Health poll, every 30 s</text>
+  <text x="86" y="299" font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="12" fill="#ffe08a" xml:space="preserve">docker | podman ps</text>
+  <text x="86" y="318" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">finds what the events missed</text>
+  <rect x="36" y="360" width="300" height="112" rx="14" fill="url(#card)" stroke="#4aa8ff" stroke-width="2" filter="url(#sh)"/>
+  <text x="50" y="393" font-family="Noto Color Emoji, sans-serif" font-size="21">🧱</text>
+  <text x="86" y="388" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Failed units, every 5 min</text>
+  <text x="86" y="407" font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="12" fill="#ffe08a" xml:space="preserve">systemctl list-units</text>
+  <text x="86" y="426" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">Podman only: Quadlet units</text>
+  <text x="86" y="445" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">that systemd gave up on</text>
+  <rect x="420" y="144" width="400" height="328" rx="14" fill="url(#card)" stroke="#9a5be0" stroke-width="2" filter="url(#sh)"/>
+  <text x="434" y="177" font-family="Noto Color Emoji, sans-serif" font-size="21">🔔</text>
+  <text x="470" y="172" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="17" fill="#ffffff" font-weight="bold" xml:space="preserve">container-notify</text>
+  <text x="470" y="191" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#a99be0" xml:space="preserve">root · MemoryMax 256 MB · no open ports</text>
+  <rect x="436" y="204" width="368" height="28" rx="8" fill="#171233" stroke="#4a3d8c"/>
+  <circle cx="453" cy="218" r="9" fill="#5a45b8"/>
+  <text x="453" y="222" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" xml:space="preserve">1</text>
+  <text x="471" y="222.5" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#f1eeff" xml:space="preserve">skip names from IGNORE_REGEX</text>
+  <rect x="436" y="246" width="368" height="28" rx="8" fill="#171233" stroke="#4a3d8c"/>
+  <circle cx="453" cy="260" r="9" fill="#5a45b8"/>
+  <text x="453" y="264" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" xml:space="preserve">2</text>
+  <text x="471" y="264.5" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#f1eeff" xml:space="preserve">stopped: wait 30 s, maybe it comes back</text>
+  <rect x="436" y="288" width="368" height="28" rx="8" fill="#171233" stroke="#4a3d8c"/>
+  <circle cx="453" cy="302" r="9" fill="#5a45b8"/>
+  <text x="453" y="306" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" xml:space="preserve">3</text>
+  <text x="471" y="306.5" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#f1eeff" xml:space="preserve">unhealthy or healthy: must last 2 min</text>
+  <rect x="436" y="330" width="368" height="28" rx="8" fill="#171233" stroke="#4a3d8c"/>
+  <circle cx="453" cy="344" r="9" fill="#5a45b8"/>
+  <text x="453" y="348" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" xml:space="preserve">4</text>
+  <text x="471" y="348.5" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#f1eeff" xml:space="preserve">more than 5 stops in 10 min: 30 min of silence</text>
+  <rect x="436" y="372" width="368" height="28" rx="8" fill="#171233" stroke="#4a3d8c"/>
+  <circle cx="453" cy="386" r="9" fill="#5a45b8"/>
+  <text x="453" y="390" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" xml:space="preserve">5</text>
+  <text x="471" y="390.5" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#f1eeff" xml:space="preserve">add image, exit code and a command to run</text>
+  <rect x="436" y="414" width="368" height="28" rx="8" fill="#171233" stroke="#4a3d8c"/>
+  <circle cx="453" cy="428" r="9" fill="#5a45b8"/>
+  <text x="453" y="432" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" xml:space="preserve">6</text>
+  <text x="471" y="432.5" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#f1eeff" xml:space="preserve">collect events for 10 s, one message</text>
+  <rect x="920" y="144" width="304" height="112" rx="14" fill="url(#card)" stroke="#26A5E4" stroke-width="2" filter="url(#sh)"/>
+  <text x="934" y="177" font-family="Noto Color Emoji, sans-serif" font-size="21">💬</text>
+  <text x="970" y="172" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Telegram Bot API</text>
+  <text x="970" y="191" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">problems with sound, the rest</text>
+  <text x="970" y="210" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">silent · 3 tries, not sent lines</text>
+  <text x="970" y="229" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">stay for the next message</text>
+  <rect x="920" y="276" width="304" height="92" rx="14" fill="url(#card)" stroke="#6a5bb0" stroke-width="2" stroke-dasharray="8 5" filter="url(#sh)"/>
+  <text x="934" y="309" font-family="Noto Color Emoji, sans-serif" font-size="21">🛰️</text>
+  <text x="970" y="304" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Alert gateway, optional</text>
+  <text x="970" y="323" font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="12" fill="#ffe08a" xml:space="preserve">tv-send</text>
+  <text x="970" y="342" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">fails? straight to Telegram</text>
+  <rect x="920" y="388" width="304" height="84" rx="14" fill="url(#card)" stroke="#ffb84d" stroke-width="2" filter="url(#sh)"/>
+  <text x="934" y="421" font-family="Noto Color Emoji, sans-serif" font-size="21">💾</text>
+  <text x="970" y="416" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">State</text>
+  <text x="970" y="435" font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="12" fill="#ffe08a" xml:space="preserve">/var/lib/container-notify</text>
+  <text x="970" y="454" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">who is unhealthy, since when</text>
+  <text x="868" y="190" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11.5" fill="#7cc4ff" font-weight="bold" text-anchor="middle" xml:space="preserve">HTML text</text>
+  <rect x="36" y="564" width="240" height="92" rx="14" fill="url(#card)" stroke="#ffb84d" stroke-width="2" filter="url(#sh)"/>
+  <text x="50" y="597" font-family="Noto Color Emoji, sans-serif" font-size="21">⏰</text>
+  <text x="86" y="592" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Daily timer</text>
+  <text x="86" y="611" font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="12" fill="#ffe08a" xml:space="preserve">check-updates</text>
+  <text x="86" y="630" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">10:00 + up to 30 min</text>
+  <rect x="336" y="564" width="330" height="92" rx="14" fill="url(#card)" stroke="#ffb84d" stroke-width="2" filter="url(#sh)"/>
+  <text x="350" y="597" font-family="Noto Color Emoji, sans-serif" font-size="21">🔎</text>
+  <text x="386" y="592" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Compare digests</text>
+  <text x="386" y="611" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">the image the container runs on</text>
+  <text x="386" y="630" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">and the tag in the registry</text>
+  <rect x="726" y="564" width="240" height="92" rx="14" fill="url(#card)" stroke="#ffb84d" stroke-width="2" filter="url(#sh)"/>
+  <text x="740" y="597" font-family="Noto Color Emoji, sans-serif" font-size="21">📋</text>
+  <text x="776" y="592" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Did the list change?</text>
+  <text x="776" y="611" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">yes: write now</text>
+  <text x="776" y="630" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">no: remind after 7 days</text>
+  <rect x="1026" y="564" width="198" height="92" rx="14" fill="url(#card)" stroke="#26A5E4" stroke-width="2" filter="url(#sh)"/>
+  <text x="1040" y="597" font-family="Noto Color Emoji, sans-serif" font-size="21">🆕</text>
+  <text x="1076" y="592" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Message</text>
+  <text x="1076" y="611" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">silent, old → new,</text>
+  <text x="1076" y="630" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">with the command</text>
+  <rect x="36" y="684" width="240" height="92" rx="14" fill="url(#card)" stroke="#892CA0" stroke-width="2" stroke-dasharray="8 5" filter="url(#sh)"/>
+  <text x="50" y="717" font-family="Noto Color Emoji, sans-serif" font-size="21">🦭</text>
+  <text x="86" y="712" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Podman, optional</text>
+  <text x="86" y="731" font-family="DejaVu Sans Mono, Noto Sans Mono, Menlo, Consolas, monospace" font-size="12" fill="#ffe08a" xml:space="preserve">install.sh --auto-update</text>
+  <text x="86" y="750" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">every day at 07:00</text>
+  <rect x="336" y="684" width="240" height="92" rx="14" fill="url(#card)" stroke="#892CA0" stroke-width="2" stroke-dasharray="8 5" filter="url(#sh)"/>
+  <text x="350" y="717" font-family="Noto Color Emoji, sans-serif" font-size="21">🧷</text>
+  <text x="386" y="712" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">PRE_UPDATE_HOOK</text>
+  <text x="386" y="731" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">for example a backup;</text>
+  <text x="386" y="750" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">fails? no update</text>
+  <rect x="636" y="684" width="330" height="92" rx="14" fill="url(#card)" stroke="#892CA0" stroke-width="2" filter="url(#sh)"/>
+  <text x="650" y="717" font-family="Noto Color Emoji, sans-serif" font-size="21">⬆️</text>
+  <text x="686" y="712" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">podman auto-update</text>
+  <text x="686" y="731" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">a new container does not start?</text>
+  <text x="686" y="750" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">podman rolls it back</text>
+  <rect x="1026" y="684" width="198" height="92" rx="14" fill="url(#card)" stroke="#26A5E4" stroke-width="2" filter="url(#sh)"/>
+  <text x="1040" y="717" font-family="Noto Color Emoji, sans-serif" font-size="21">🧾</text>
+  <text x="1076" y="712" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" fill="#ffffff" font-weight="bold" xml:space="preserve">Report</text>
+  <text x="1076" y="731" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">updated, rolled back,</text>
+  <text x="1076" y="750" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" fill="#d9d2ff" xml:space="preserve">failed, with digests</text>
+</svg>
