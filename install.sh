@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# Installs or updates container-notify on this host (root):
-#   container-notify  -> /usr/local/sbin/container-notify
-#   systemd/*         -> /etc/systemd/system/
-#   settings          -> /etc/container-notify.env (600, created once and never overwritten)
+# EN: Installs or updates container-notify on this host (root):
+#     container-notify  -> /usr/local/sbin/container-notify
+#     systemd/*         -> /etc/systemd/system/
+#     settings          -> /etc/container-notify.env (600, created once and never overwritten)
 #
-#   sudo ./install.sh                 install or update; asks for the bot token on the first run
-#   sudo ./install.sh --auto-update   Podman: also update images every day at 07:00, with a report
-#   sudo ./install.sh --no-auto-update   undo --auto-update
-#   sudo ./install.sh --uninstall     remove everything except /etc/container-notify.env
+#     sudo ./install.sh                 install or update; asks for the bot token on the first run
+#     sudo ./install.sh --auto-update   Podman: also update images every day at 07:00, with a report
+#     sudo ./install.sh --no-auto-update   undo --auto-update
+#     sudo ./install.sh --uninstall     remove everything except /etc/container-notify.env
+# RU: Ставит или обновляет container-notify на этом хосте (root):
+#     container-notify  -> /usr/local/sbin/container-notify
+#     systemd/*         -> /etc/systemd/system/
+#     настройки         -> /etc/container-notify.env (600, создаётся один раз и никогда не перезаписывается)
+#
+#     sudo ./install.sh                 установить или обновить; при первом запуске спросит токен бота
+#     sudo ./install.sh --auto-update   Podman: ещё и обновлять образы каждый день в 07:00, с отчётом
+#     sudo ./install.sh --no-auto-update   отменить --auto-update
+#     sudo ./install.sh --uninstall     удалить всё, кроме /etc/container-notify.env
 set -Eeuo pipefail
 
 ENV_FILE="/etc/container-notify.env"
@@ -16,8 +25,12 @@ STATE_DIR="/var/lib/container-notify"
 UNITS="/etc/systemd/system"
 DROPIN="10-container-notify.conf"
 
-LINK="/usr/sbin/container-notify"       # sudo on RHEL-like systems does not look into /usr/local/sbin
-WAS="$STATE_DIR/auto-update.was"       # was podman-auto-update.timer on before us?
+# EN: sudo on RHEL-like systems does not look into /usr/local/sbin
+# RU: sudo в системах вроде RHEL не ищет в /usr/local/sbin
+LINK="/usr/sbin/container-notify"
+# EN: was podman-auto-update.timer on before us?
+# RU: был ли podman-auto-update.timer включён до нас?
+WAS="$STATE_DIR/auto-update.was"
 
 AUTO_UPDATE=0 UNINSTALL=0 NO_AUTO=0
 for arg in "$@"; do
@@ -25,7 +38,10 @@ for arg in "$@"; do
     --auto-update) AUTO_UPDATE=1 ;;
     --no-auto-update) NO_AUTO=1 ;;
     --uninstall)   UNINSTALL=1 ;;
-    -h|--help)     sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)
+      case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in ru*) l=RU ;; *) l=EN ;; esac
+      awk -v l="$l:" 'NR > 1 && !/^#/ {exit} /^# (EN|RU): / {on = $2 == l; sub(/(EN|RU): /, "")} on {sub(/^# ?/, ""); print}' "$0"
+      exit 0 ;;
     *)             echo "unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -34,7 +50,9 @@ command -v systemctl >/dev/null || { echo "systemd is needed" >&2; exit 1; }
 
 cd "$(dirname "$0")"
 
-auto_update_off() {   # back to how podman-auto-update was before --auto-update
+# EN: back to how podman-auto-update was before --auto-update
+# RU: вернуть podman-auto-update к тому, как было до --auto-update
+auto_update_off() {
   [[ -f "$UNITS/podman-auto-update.service.d/$DROPIN" ]] || return 0
   rm -f "$UNITS"/podman-auto-update.{service,timer}.d/"$DROPIN"
   rmdir "$UNITS"/podman-auto-update.{service,timer}.d 2>/dev/null || true
@@ -75,7 +93,7 @@ if (( ${#need[@]} )); then
   for tool in "${need[@]}"; do command -v "$tool" >/dev/null || { echo "please install: $tool" >&2; exit 1; }; done
 fi
 
-# --- settings ---
+# --- settings · настройки ---
 if [[ ! -f "$ENV_FILE" ]]; then
   if [[ -t 0 ]]; then
     [[ -n "${TG_BOT_TOKEN:-}" ]] || { read -rsp "Telegram bot token (not shown): " TG_BOT_TOKEN; echo; }
@@ -90,7 +108,8 @@ if [[ ! -f "$ENV_FILE" ]]; then
     umask 077
     {
       echo "# container-notify settings, all options: container-notify.env.example"
-      # with both engines on one host Docker wins, if it runs
+      # EN: with both engines on one host Docker wins, if it runs
+      # RU: если на хосте оба движка, берётся Docker, когда он работает
       engine=podman
       if command -v docker >/dev/null && { ! command -v podman >/dev/null || systemctl is-active --quiet docker.service; }; then engine=docker; fi
       printf 'ENGINE=%q\n' "${ENGINE:-$engine}"
@@ -105,13 +124,14 @@ fi
 chown root:root "$ENV_FILE"; chmod 600 "$ENV_FILE"
 install -d -m 700 "$STATE_DIR"
 
-# --- script and units ---
+# --- script and units · скрипт и юниты ---
 bash -n container-notify
 install -m 755 -o root -g root container-notify "$BIN"
 [[ -e "$LINK" ]] || ln -s "$BIN" "$LINK" 2>/dev/null || true
 install -m 644 -o root -g root systemd/container-notify-{events.service,updates.service,updates.timer} "$UNITS/"
 
-# Image auto-update is yours to decide: without --auto-update podman-auto-update stays as it is.
+# EN: Image auto-update is yours to decide: without --auto-update podman-auto-update stays as it is.
+# RU: Автообновление образов решаете вы: без --auto-update podman-auto-update остаётся как есть.
 installed=0; [[ -f "$UNITS/podman-auto-update.service.d/$DROPIN" ]] && installed=1
 if (( AUTO_UPDATE || installed )); then
   if ! command -v podman >/dev/null || ! systemctl cat podman-auto-update.service >/dev/null 2>&1; then

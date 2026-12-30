@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# install.sh + a real Docker or Podman + a fake Bot API. For CI: it installs the service on this host!
-# Usage: sudo tests/real-engine.sh docker|podman
+# EN: install.sh + a real Docker or Podman + a fake Bot API. For CI: it installs the service on this host!
+#   Usage: sudo tests/real-engine.sh docker|podman
+# RU: install.sh + настоящий Docker или Podman + поддельный Bot API. Для CI: ставит сервис на этот хост!
+#   Запуск: sudo tests/real-engine.sh docker|podman
 set -euo pipefail
 cd "$(dirname "$0")/.."
 engine="$1"

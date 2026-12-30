@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# All messages against a fake engine and a fake Bot API. Nothing is sent to the real Telegram.
+# EN: All messages against a fake engine and a fake Bot API. Nothing is sent to the real Telegram.
+# RU: Все сообщения с поддельным движком и поддельным Bot API. В настоящий Telegram ничего не уходит.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); port=8098
@@ -9,7 +10,8 @@ mkdir "$tmp/bin"
 for b in docker podman skopeo tv-send; do cp tests/fake-engine.sh "$tmp/bin/$b"; done
 chmod +x "$tmp"/bin/*; export PATH="$tmp/bin:$PATH"
 export CONTAINER_NOTIFY_ENV="$tmp/settings" CONTAINER_NOTIFY_STATE="$tmp/state"
-# no alert gateway, unless a test turns it on
+# EN: no alert gateway, unless a test turns it on
+# RU: шлюза алертов нет, пока тест его не включит
 export CONTAINER_NOTIFY_TV_SEND="$tmp/no-tv-send" CONTAINER_NOTIFY_TV_ENV="$tmp/gateway.env" FAKE_TV_LOG="$tmp/tv.log"
 V=$(sed -n 's/^VERSION="\(.*\)"$/\1/p' container-notify)
 [[ -n "$V" ]] || { echo "FAIL: no VERSION in the script"; exit 1; }
@@ -19,7 +21,8 @@ has()  { grep -qF -- "$1" "$tmp/tg.log" || { echo "FAIL ($engine, $lang): no \"$
 hasnt() { ! grep -qF -- "$1" "$tmp/tg.log" || { echo "FAIL ($engine, $lang): unexpected \"$1\""; cat "$tmp/tg.log"; exit 1; }; }
 in_file() { grep -qF -- "$2" "$1" || { echo "FAIL ($engine, $lang): no \"$2\" in $(basename "$1")"; cat "$1"; exit 1; }; }
 eq() { [[ "$2" == "$3" ]] || { echo "FAIL: $1: \"$2\", expected \"$3\""; exit 1; }; }
-# the footer is the last line of every message, after an empty line
+# EN: the footer is the last line of every message, after an empty line
+# RU: подпись - последняя строка каждого сообщения, после пустой строки
 footer() {
   local f="<i>container-notify $V · $1</i>"
   awk -v f="$f" '/^===$/ { if (n) bad++; n = 1; next } { if ($0 == f) { if (prev != "") bad++; n = 0 } prev = $0 }
@@ -49,7 +52,9 @@ HEALTH_POLL=2
 FLAP_MAX=3
 IGNORE_REGEX='^ignored-'
 CFG
-    ./container-notify events 2>"$tmp/err" || true      # ends when the fake event stream ends
+    # EN: ends when the fake event stream ends
+    # RU: завершается, когда заканчивается поддельный поток событий
+    ./container-notify events 2>"$tmp/err" || true
     eq "the first log line" "$(head -n 1 "$tmp/err")" \
       "container-notify $V: events - watching container events (crashes, restarts, unhealthy, OOM, failed units)"
     if [[ $lang == en ]]; then
@@ -84,9 +89,11 @@ CFG
     else has "🆕 есть новые образы: 1 ($engine)"; has "↳ повторю, если список изменится, или через 7 дн"; fi
     eq "updates.last has no digests" "$(cat "$tmp/state/updates.last")" "web  demo:1"
     : > "$tmp/tg.log"
-    ./container-notify check-updates >/dev/null 2>&1; hasnt 🆕          # the same list is not repeated
+    # EN: the same list is not repeated
+    # RU: тот же список не повторяется
+    ./container-notify check-updates >/dev/null 2>&1; hasnt 🆕
     echo 0 > "$tmp/state/updates.sent"
-    FAKE=noskopeo ./container-notify check-updates >/dev/null 2>&1          # a reminder
+    FAKE=noskopeo ./container-notify check-updates >/dev/null 2>&1          # a reminder · напоминание
     if [[ $lang == en ]]; then has "🆕 still not updated: 1 ($engine), a reminder every 7 days"
     else has "🆕 всё ещё не обновлены: 1 ($engine), напоминаю раз в 7 дн"; fi
     if [[ $engine == podman ]]; then
@@ -94,7 +101,9 @@ CFG
     fi
     : > "$tmp/tg.log"
     ! FAKE=noregistry ./container-notify check-updates >/dev/null 2>&1 || exit 1
-    ./container-notify check-updates >/dev/null 2>&1; hasnt 🆕          # a registry failure does not forget the list
+    # EN: a registry failure does not forget the list
+    # RU: сбой реестра не заставляет забыть список
+    ./container-notify check-updates >/dev/null 2>&1; hasnt 🆕
 
     if [[ $engine == podman ]]; then
       : > "$tmp/tg.log"; rm -f "$tmp/state/fake-updated"
@@ -141,7 +150,9 @@ settings() { printf 'TG_BOT_TOKEN=1:test\nTG_CHAT_ID=1\nTG_API_URL=http://127.0.
 times() { [[ "$(grep -cF -- "$1" "$tmp/tg.log")" == "$2" ]] || { echo "FAIL: expected $2 x \"$1\""; cat "$tmp/tg.log"; exit 1; }; }
 
 settings; FAKE=slowloop ./container-notify events 2>/dev/null || true
-times "keeps restarting" 1; times "did not come back" 2; times "slow — started" 3          # then silence
+# EN: then silence: no more messages about it
+# RU: дальше молчание: сообщений о нём больше нет
+times "keeps restarting" 1; times "did not come back" 2; times "slow — started" 3
 echo "ok: slow crash loop"
 
 settings; FAKE=poll ./container-notify events 2>/dev/null || true
@@ -152,10 +163,14 @@ settings; FAKE=sick ./container-notify events 2>/dev/null || true
 FAKE=sick ./container-notify events 2>/dev/null || true
 times "shop — unhealthy" 1
 FAKE=well ./container-notify events 2>/dev/null || true
-times "shop — healthy again, was unhealthy for " 1; hasnt "at least"      # the start time is kept on disk
+# EN: the start time is kept on disk
+# RU: время начала хранится на диске
+times "shop — healthy again, was unhealthy for " 1; hasnt "at least"
 echo "ok: a restart of the service does not repeat or lose health messages"
 
-settings; mkdir -p "$tmp/state"; echo shop > "$tmp/state/sick"      # the state file of version 1.1.0
+# EN: the state file of version 1.1.0
+# RU: файл состояния версии 1.1.0
+settings; mkdir -p "$tmp/state"; echo shop > "$tmp/state/sick"
 FAKE=well ./container-notify events 2>/dev/null || true
 times "shop — healthy again, was unhealthy for at least " 1
 echo "ok: the state file of 1.1.0 is read"
@@ -169,7 +184,8 @@ echo "ok: no message storm"
 settings; FAKE=labels ./container-notify events 2>/dev/null || true; hasnt "bank — "; hasnt "💀"
 echo "ok: labels can't make up events"
 
-# the optional alert gateway: it gets the HTML text without our footer; if it fails, Telegram gets the message
+# EN: the optional alert gateway: it gets the HTML text without our footer; if it fails, Telegram gets the message
+# RU: необязательный шлюз алертов: он получает текст HTML без нашей подписи; если он не сработал, сообщение идёт в Telegram
 settings; echo "TV_URL=x" > "$tmp/gateway.env"
 CONTAINER_NOTIFY_TV_SEND="$tmp/bin/tv-send" ./container-notify test >/dev/null 2>&1
 in_file "$tmp/tv.log" "=== tv -s container-notify $V -l info conf=$tmp/gateway.env"
@@ -183,7 +199,7 @@ CONTAINER_NOTIFY_TV_SEND="$tmp/bin/tv-send" FAKE_TV_RC=2 ./container-notify test
 in_file "$tmp/tv.log" "=== tv -s container-notify $V"
 in_file "$tmp/err" "the alert gateway did not take the message (tv-send exit 2), sending it straight to Telegram"
 times "🧪" 1; footer "x &amp; y"
-settings; : > "$tmp/gateway.env"      # an empty settings file = no gateway
+settings; : > "$tmp/gateway.env"      # an empty settings file = no gateway · пустой файл настроек = шлюза нет
 CONTAINER_NOTIFY_TV_SEND="$tmp/bin/tv-send" ./container-notify test >/dev/null 2>&1
 eq "an empty gateway file is ignored" "$(wc -c < "$tmp/tv.log")" 0; times "🧪" 1
 echo "ok: the alert gateway and the fallback to Telegram"
