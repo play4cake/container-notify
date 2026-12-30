@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# Fake docker / podman for tests: the same JSON as the real engines, no containers needed.
-# The name of the link (docker or podman) decides which one it plays. As "skopeo" it plays skopeo,
-# as "tv-send" the alert gateway client (it writes what it gets to $FAKE_TV_LOG and exits with $FAKE_TV_RC).
+# EN: Fake docker / podman for tests: the same JSON as the real engines, no containers needed.
+#   The name of the link (docker or podman) decides which one it plays. As "skopeo" it plays skopeo,
+#   as "tv-send" the alert gateway client (it writes what it gets to $FAKE_TV_LOG and exits with $FAKE_TV_RC).
+# RU: Поддельный docker / podman для тестов: тот же JSON, что у настоящих движков, контейнеры не нужны.
+#   Имя ссылки (docker или podman) решает, кого он изображает. Как "skopeo" он изображает skopeo,
+#   как "tv-send" - клиент шлюза алертов (пишет полученное в $FAKE_TV_LOG и завершается с кодом $FAKE_TV_RC).
 me=$(basename "$0")
-health="$CONTAINER_NOTIFY_STATE/fake-health"      # what "ps" shows: one file per container
+# EN: what "ps" shows: one file per container
+# RU: что показывает "ps": по файлу на контейнер
+health="$CONTAINER_NOTIFY_STATE/fake-health"
 OLD_D=sha256:aaaaaaaaaaaa1111111111111111111111111111111111111111111111111111
 NEW_D=sha256:bbbbbbbbbbbb2222222222222222222222222222222222222222222222222222
 put() { mkdir -p "$health"; if [[ -n "$2" ]]; then echo "$2" > "$health/$1"; else rm -f "$health/$1"; fi; }
-ev() {   # ACTION NAME [EXIT_CODE] [HEALTH]
+ev() {   # ACTION NAME [EXIT_CODE] [HEALTH] · ДЕЙСТВИЕ ИМЯ [КОД_ВЫХОДА] [ЗДОРОВЬЕ]
   [[ "$1" == health_status ]] && put "$2" "$4"
   if [[ "$me" == docker ]]; then
     local a="$1"; [[ "$a" == health_status ]] && a="health_status: $4"
@@ -21,7 +26,9 @@ case "$me" in
   tv-send)
     printf '=== tv %s conf=%s\n%s\n' "$*" "${TV_CONF:-}" "$(cat)" >> "$FAKE_TV_LOG"
     exit "${FAKE_TV_RC:-0}" ;;
-  skopeo)      # skopeo inspect --no-tags --format '{{.Digest}}' docker://IMAGE
+  # EN: skopeo inspect --no-tags --format '{{.Digest}}' docker://IMAGE
+  # RU: skopeo inspect --no-tags --format '{{.Digest}}' docker://ОБРАЗ
+  skopeo)
     [[ "${FAKE:-}" == noskopeo ]] && exit 1
     echo "$NEW_D"; exit 0 ;;
 esac
@@ -30,15 +37,19 @@ case "$1 ${2:-}" in
   "events "*)
     case "${FAKE:-}" in
       nostream) exit 0 ;;
-      slowloop)      # comes back later than DEFER_SECONDS, like Docker with its growing restart delay
+      # EN: comes back later than DEFER_SECONDS, like Docker with its growing restart delay
+      # RU: возвращается позже DEFER_SECONDS, как Docker с его растущей задержкой перезапуска
+      slowloop)
         sleep 1; for _ in 1 2 3 4; do ev start slow; sleep 1; ev die slow 1; sleep 8; done; exit 0 ;;
-      labels)        # a label named exitCode with a whole fake event inside
+      # EN: a label named exitCode with a whole fake event inside
+      # RU: метка с именем exitCode, внутри которой целое поддельное событие
+      labels)
         sleep 1; printf '{"Type":"container","Action":"die","from":"x","Actor":{"Attributes":{"name":"evil","image":"x","exitCode":"0\\noom\\u001fbank\\u001fx"}}}\n'; sleep 6; exit 0 ;;
-      poll)          # no health events at all, only "ps" knows
+      poll)          # no health events at all, only "ps" knows · событий о здоровье нет совсем, знает только "ps"
         sleep 1; put shop unhealthy; put blip unhealthy; sleep 2; put blip healthy; sleep 12; put shop healthy; sleep 14; exit 0 ;;
-      sick)          # stays unhealthy
+      sick)          # stays unhealthy · остаётся unhealthy
         sleep 2; put shop unhealthy; sleep 14; exit 0 ;;
-      well)          # was unhealthy before, healthy now
+      well)          # was unhealthy before, healthy now · раньше был unhealthy, теперь healthy
         put shop healthy; sleep 14; exit 0 ;;
     esac ;;&
   "events "*)
@@ -53,13 +64,17 @@ case "$1 ${2:-}" in
     sleep 12 ;;
   "ps -q") printf 'a\nb\n' ;;
   "ps -aq") printf 'a\nb\nc\n' ;;
-  "ps -a") printf 'web\ndb\n' ;;                    # ps -a --format '{{.Names}}'
+  # EN: command: ps -a --format '{{.Names}}'
+  # RU: команда: ps -a --format '{{.Names}}'
+  "ps -a") printf 'web\ndb\n' ;;
   "ps --format")
     if [[ "$3" != *Status* ]]; then echo web; exit 0; fi
     echo "web|Up 2 minutes|demo:1"
     for f in "$health"/*; do if [[ -f "$f" ]]; then echo "$(basename "$f")|Up 2 minutes ($(<"$f"))|demo:1"; fi; done ;;
   "ps "*) ;;
-  "container inspect")    # podman container inspect --format '{{.ImageDigest}}' NAME | '{{.Name}}|{{.ImageDigest}}' NAMES
+  # EN: podman container inspect --format '{{.ImageDigest}}' NAME | '{{.Name}}|{{.ImageDigest}}' NAMES
+  # RU: podman container inspect --format '{{.ImageDigest}}' ИМЯ | '{{.Name}}|{{.ImageDigest}}' ИМЕНА
+  "container inspect")
     fmt="$4"; shift 4
     for n in "$@"; do
       d=$OLD_D; [[ "$n" == web && -e "$CONTAINER_NOTIFY_STATE/fake-updated" ]] && d=$NEW_D

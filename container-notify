@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
-# container-notify - Telegram messages about Docker and Podman containers.
-# Runs on the host as a systemd service, no container needed. Docs: README.md. License: MIT.
+# EN: container-notify - Telegram messages about Docker and Podman containers.
+#   Runs on the host as a systemd service, no container needed. Docs: README.md. License: MIT.
+# RU: container-notify - сообщения в Telegram о контейнерах Docker и Podman.
+#   Работает на хосте как сервис systemd, контейнер не нужен. Документация: README.md. Лицензия: MIT.
 set -uo pipefail
-# bash 5.2+: otherwise "&" in ${x//a/b} means "the matched text" and breaks HTML escaping
+# EN: bash 5.2+: otherwise "&" in ${x//a/b} means "the matched text" and breaks HTML escaping
+# RU: bash 5.2+: иначе "&" в ${x//a/b} означает "найденный текст" и ломает экранирование HTML
 shopt -u patsub_replacement 2>/dev/null || true
-{ export LC_ALL=C.UTF-8; } 2>/dev/null      # count letters and not bytes when a long text is cut
+# EN: count letters and not bytes when a long text is cut
+# RU: при обрезке длинного текста считать буквы, а не байты
+{ export LC_ALL=C.UTF-8; } 2>/dev/null
 
 VERSION="1.3.0"
-# The CONTAINER_NOTIFY_* paths are for the tests; on a real host the defaults are used.
+# EN: The CONTAINER_NOTIFY_* paths are for the tests; on a real host the defaults are used.
+# RU: Пути CONTAINER_NOTIFY_* нужны для тестов; на настоящем хосте действуют значения по умолчанию.
 ENV_FILE="${CONTAINER_NOTIFY_ENV:-/etc/container-notify.env}"
 STATE_DIR="${CONTAINER_NOTIFY_STATE:-/var/lib/container-notify}"
-# Optional alert gateway client: if it is installed, messages go through it (see tg_send).
+# EN: Optional alert gateway client: if it is installed, messages go through it (see tg_send).
+# RU: Необязательный клиент шлюза алертов: если он установлен, сообщения идут через него (см. tg_send).
 TV_SEND="${CONTAINER_NOTIFY_TV_SEND:-/usr/local/sbin/tv-send}"
 TV_ENV="${CONTAINER_NOTIFY_TV_ENV:-/etc/telegram-visord.env}"
 
@@ -36,7 +43,8 @@ case "${1:-}" in
   -h|--help)    usage; exit 0 ;;
   *)            usage >&2; exit 2 ;;
 esac
-# the first line in the log of every run: which version does what
+# EN: the first line in the log of every run: which version does what
+# RU: первая строка в журнале каждого запуска: какая версия что делает
 echo "container-notify $VERSION: $1 - $MODE_TXT" >&2
 
 [[ -r "$ENV_FILE" ]] || { echo "can't read $ENV_FILE (are you root?)" >&2; exit 1; }
@@ -60,9 +68,12 @@ IGNORE_REGEX="${IGNORE_REGEX:-}"
 REMIND_DAYS="${REMIND_DAYS:-7}"
 mkdir -p "$STATE_DIR" || exit 1
 
-[[ "$1" == update ]] && ENGINE=podman          # "podman auto-update" exists only there
+# EN: "podman auto-update" exists only there
+# RU: "podman auto-update" есть только там
+[[ "$1" == update ]] && ENGINE=podman
 if [[ -z "${ENGINE:-}" ]]; then
-  # "enabled" counts too: while Docker restarts, we must not switch to Podman
+  # EN: "enabled" counts too: while Docker restarts, we must not switch to Podman
+  # RU: "enabled" тоже считается: пока Docker перезапускается, нельзя переключаться на Podman
   if command -v docker >/dev/null && { systemctl is-active --quiet docker.service || systemctl is-enabled --quiet docker.service; } 2>/dev/null; then ENGINE=docker
   elif command -v podman >/dev/null; then ENGINE=podman
   else ENGINE=docker; fi
@@ -70,14 +81,18 @@ fi
 case "$ENGINE" in docker|podman) ;; *) echo "ENGINE: docker or podman" >&2; exit 1 ;; esac
 E="$ENGINE"
 command -v "$E" >/dev/null || { echo "$E is not installed" >&2; exit 1; }
-FOOTER="container-notify ${VERSION} · ${HOST_LABEL}"      # the engine is named in 🔔 and 🧪
+FOOTER="container-notify ${VERSION} · ${HOST_LABEL}"      # the engine is named in 🔔 and 🧪 · движок назван в 🔔 и 🧪
 
-t()   { if [[ "$UI_LANG" == ru ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }   # EN RU
+# EN: arguments: EN RU
+# RU: аргументы: EN RU
+t()   { if [[ "$UI_LANG" == ru ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 now() { printf '%(%s)T' -1; }
 log() { echo "[container-notify] $*" >&2; }
 html() { local s="${1//&/&amp;}"; s="${s//</&lt;}"; printf '%s' "${s//>/&gt;}"; }
 
-dur() {   # dur <seconds> -> "45 s", "14 min", "2 h 5 min", "3 d 4 h"
+# EN: dur <seconds> -> "45 s", "14 min", "2 h 5 min", "3 d 4 h"
+# RU: dur <секунды> -> "45 s", "14 min", "2 h 5 min", "3 d 4 h"
+dur() {
   local s="${1:-0}"
   [[ "$s" =~ ^[0-9]+$ ]] || s=0
   if (( s < 60 )); then printf '%d %s' "$s" "$(t s с)"
@@ -85,18 +100,22 @@ dur() {   # dur <seconds> -> "45 s", "14 min", "2 h 5 min", "3 d 4 h"
   elif (( s < 86400 )); then printf '%d %s %d %s' $(( s / 3600 )) "$(t h ч)" $(( s % 3600 / 60 )) "$(t min мин)"
   else printf '%d %s %d %s' $(( s / 86400 )) "$(t d дн)" $(( s % 86400 / 3600 )) "$(t h ч)"; fi
 }
-short_dig() {   # short_dig <repo@sha256:...|sha256:...> -> the first 12 characters of the digest, or nothing
+# EN: short_dig <repo@sha256:...|sha256:...> -> the first 12 characters of the digest, or nothing
+# RU: short_dig <repo@sha256:...|sha256:...> -> первые 12 символов digest или ничего
+short_dig() {
   local d="${1:-}"; d="${d##*@}"; d="${d#sha256:}"
   printf '%s' "${d:0:12}"
 }
-shimg() {   # shimg <image> -> without docker.io/library/, a digest or an image ID cut to 12 characters
+# EN: shimg <image> -> without docker.io/library/, a digest or an image ID cut to 12 characters
+# RU: shimg <образ> -> без docker.io/library/, digest или ID образа обрезан до 12 символов
+shimg() {
   local i="${1:-}"
   i="${i#docker.io/library/}"; i="${i#docker.io/}"
   if [[ "$i" == *@sha256:* ]]; then i="${i%%@*}@$(short_dig "$i")"
   elif [[ "$i" =~ ^(sha256:)?[0-9a-f]{64}$ ]]; then i="$(short_dig "$i")"; fi
   printf '%s' "$i"
 }
-exit_txt() {   # exit_txt <code> -> "exit 139 = SIGSEGV"
+exit_txt() {   # exit_txt <code> -> "exit 139 = SIGSEGV" · exit_txt <код> -> "exit 139 = SIGSEGV"
   local c="${1:-0}" why=""
   case "$c" in
     125) why=$(t "engine error" "ошибка движка") ;;
@@ -107,10 +126,14 @@ exit_txt() {   # exit_txt <code> -> "exit 139 = SIGSEGV"
   printf 'exit %s%s' "$c" "${why:+ = $why}"
 }
 
-# tg_send <loud 0|1> <text>: the text is escaped for HTML, "container-notify X.Y.Z · host" goes to the last line.
-# With the optional alert gateway client (tv-send and its settings file) the message goes through it: the gateway
-# queues it and adds its own footer. If tv-send fails, the message goes straight to Telegram.
-# The token is passed to curl through stdin, so it is not in the process list.
+# EN: tg_send <loud 0|1> <text>: the text is escaped for HTML, "container-notify X.Y.Z · host" goes to the last line.
+#   With the optional alert gateway client (tv-send and its settings file) the message goes through it: the gateway
+#   queues it and adds its own footer. If tv-send fails, the message goes straight to Telegram.
+#   The token is passed to curl through stdin, so it is not in the process list.
+# RU: tg_send <громко 0|1> <текст>: текст экранируется для HTML, последней строкой идёт "container-notify X.Y.Z · хост".
+#   С необязательным клиентом шлюза алертов (tv-send и его файл настроек) сообщение идёт через него: шлюз
+#   ставит его в очередь и добавляет свою подпись. Если tv-send не сработал, сообщение идёт напрямую в Telegram.
+#   Токен передаётся в curl через stdin, поэтому его нет в списке процессов.
 TRIES=3
 tg_send() {
   local loud="$1" text="$2" silent=true try http rc
@@ -139,24 +162,29 @@ tg_send() {
   return 1
 }
 
-# names come from the engine; anything unusual is skipped, because names are used as array keys
+# EN: names come from the engine; anything unusual is skipped, because names are used as array keys
+# RU: имена приходят от движка; всё необычное пропускаем, потому что имена служат ключами массивов
 skip() { [[ ! "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_.@-]*$ ]] || [[ -n "$IGNORE_REGEX" && "$1" =~ $IGNORE_REGEX ]]; }
 
 # ---------------------------------------------------------------------------
-# events: the listener
+# events: the listener · events: слушатель событий
 # ---------------------------------------------------------------------------
 declare -a BUF=()
 BUF_TS=0
 BUF_LOUD=0
 declare -A PEND_TS=() PEND_CODE=() HEALTH=() HEALTH_TS=() SICK=() FLAP_N=() FLAP_T0=() MUTED=() FAILED=() DOWN=()
-declare -A IMG=() SICK_PRE=()      # the image of each container; SICK_PRE = unhealthy since before we knew it
+# EN: the image of each container; SICK_PRE = unhealthy since before we knew it
+# RU: образ каждого контейнера; SICK_PRE = unhealthy ещё до того, как мы о нём узнали
+declare -A IMG=() SICK_PRE=()
 
-add() {   # add <loud> <line>
+add() {   # add <loud> <line> · add <громко> <строка>
   [[ "$1" == 1 ]] && BUF_LOUD=1
   (( ${#BUF[@]} == 0 )) && BUF_TS=$(now)
   BUF+=("$2")
 }
-flush() {   # everything we have, in as many messages as needed; what was not sent stays for the next time
+# EN: everything we have, in as many messages as needed; what was not sent stays for the next time
+# RU: всё, что накопилось, в стольких сообщениях, сколько нужно; что не ушло, остаётся на следующий раз
+flush() {
   local text l n
   while (( ${#BUF[@]} )); do
     text="" n=0
@@ -174,26 +202,33 @@ flush() {   # everything we have, in as many messages as needed; what was not se
   BUF_LOUD=0
 }
 
-# 0 and "stopped by a signal" are normal exits
+# EN: 0 and "stopped by a signal" are normal exits
+# RU: 0 и "остановлен сигналом" - обычное завершение
 graceful() { case "${1:-0}" in ""|0|130|137|143) return 0 ;; *) return 1 ;; esac; }
 
 muted() { [[ -n "${MUTED[$1]:-}" ]] && (( $(now) < ${MUTED[$1]} )); }
 
-imgp() { [[ -n "${IMG[$1]:-}" ]] && printf ' (%s)' "$(shimg "${IMG[$1]}")"; return 0; }   # " (image:tag)" or nothing
+# EN: " (image:tag)" or nothing
+# RU: " (образ:тег)" или ничего
+imgp() { [[ -n "${IMG[$1]:-}" ]] && printf ' (%s)' "$(shimg "${IMG[$1]}")"; return 0; }
 logs_hint() { printf '↳ %s: %s logs --tail 50 %s' "$(t logs логи)" "$E" "$1"; }
-ord() {   # 2 -> "2nd"
+ord() {   # 2 -> "2nd" (English ordinal) · 2 -> "2nd" (английское порядковое)
   local n="$1" s=th
   case $(( n % 100 )) in 11|12|13) ;; *) case $(( n % 10 )) in 1) s=st ;; 2) s=nd ;; 3) s=rd ;; esac ;; esac
   printf '%d%s' "$n" "$s"
 }
-times_txt() {   # ", 3rd time in 7 min" when this is not the first stop within FLAP_WINDOW
+# EN: ", 3rd time in 7 min" when this is not the first stop within FLAP_WINDOW
+# RU: ", 3rd time in 7 min", если это не первая остановка за FLAP_WINDOW
+times_txt() {
   local n="$1" d
   (( ${FLAP_N[$n]:-0} > 1 )) || return 0
   d=$(dur $(( $(now) - ${FLAP_T0[$n]} )))
   printf ', %s' "$(t "$(ord "${FLAP_N[$n]}") time in $d" "${FLAP_N[$n]}-й раз за $d")"
 }
 
-flap_check() {   # called when a container stops; true = it stops too often, from now on we are silent about it
+# EN: called when a container stops; true = it stops too often, from now on we are silent about it
+# RU: вызывается, когда контейнер остановился; true = останавливается слишком часто, дальше о нём молчим
+flap_check() {
   local n="$1" ts; ts=$(now)
   if [[ -z "${FLAP_T0[$n]:-}" ]] || (( ts - ${FLAP_T0[$n]} > FLAP_WINDOW )); then FLAP_T0[$n]=$ts; FLAP_N[$n]=0; fi
   FLAP_N[$n]=$(( ${FLAP_N[$n]} + 1 ))
@@ -205,17 +240,23 @@ flap_check() {   # called when a container stops; true = it stops too often, fro
   FLAP_T0[$n]=$ts; FLAP_N[$n]=0
 }
 
-say_crashed() {   # say_crashed <name> <exit code> [<seconds we waited for a start>]
+# EN: say_crashed <name> <exit code> [<seconds we waited for a start>]
+# RU: say_crashed <имя> <код выхода> [<сколько секунд мы ждали запуска>]
+say_crashed() {
   local in=""
   [[ -n "${3:-}" ]] && in=" $(t in за) $(dur "$3")"
   add 1 "💀 $1 — $(t "crashed ($(exit_txt "$2")) and did not come back$in" "упал ($(exit_txt "$2")) и не поднялся$in")$(imgp "$1")"$'\n'"$(logs_hint "$1")"
 }
 
-# Health: "unhealthy" and "healthy again" are sent only when the state lasts HEALTH_DELAY seconds.
-# Events and the poll only write the state down, health_due sends the messages.
-# HEALTH = the last state, HEALTH_TS = since when, SICK = we already said "unhealthy", the value is since when
-# (kept on disk for restarts, so "healthy again" can say how long it lasted).
-set_health() {   # set_health <name> <healthy|unhealthy|starting|"">
+# EN: Health: "unhealthy" and "healthy again" are sent only when the state lasts HEALTH_DELAY seconds.
+#   Events and the poll only write the state down, health_due sends the messages.
+#   HEALTH = the last state, HEALTH_TS = since when, SICK = we already said "unhealthy", the value is since when
+#   (kept on disk for restarts, so "healthy again" can say how long it lasted).
+# RU: Здоровье: "unhealthy" и "healthy again" отправляются, только если состояние держится HEALTH_DELAY секунд.
+#   События и опрос только записывают состояние, сообщения отправляет health_due.
+#   HEALTH = последнее состояние, HEALTH_TS = с какого времени, SICK = мы уже сказали "unhealthy", значение - с какого времени
+#   (хранится на диске на случай перезапусков, чтобы "healthy again" могло сказать, сколько это длилось).
+set_health() {   # set_health <name> <healthy|unhealthy|starting|""> · set_health <имя> <healthy|unhealthy|starting|"">
   [[ -n "${HEALTH_TS[$1]:-}" && "${HEALTH[$1]:-}" == "$2" ]] && return 0
   HEALTH[$1]="$2"; HEALTH_TS[$1]=$(now)
 }
@@ -223,7 +264,9 @@ sick_save() {
   local n
   for n in "${!SICK[@]}"; do printf '%s %s%s\n' "$n" "${SICK[$n]}" "${SICK_PRE[$n]:+ +}"; done > "$STATE_DIR/sick"
 }
-sick_load() {   # "name since [+]" lines, "+" = at least since then; version 1.1.0 wrote only names
+# EN: "name since [+]" lines, "+" = at least since then; version 1.1.0 wrote only names
+# RU: строки "имя с_какого_времени [+]", "+" = как минимум с этого времени; версия 1.1.0 писала только имена
+sick_load() {
   local n ts pre old
   [[ -f "$STATE_DIR/sick" ]] || return 0
   old=$(stat -c %Y "$STATE_DIR/sick" 2>/dev/null) || old=$(now)
@@ -254,16 +297,19 @@ health_due() {
         if [[ -n "${SICK_PRE[$n]:-}" ]]; then was=$(t "at least $was" "не меньше $was"); fi
         add 0 "💚 $n — $(t "healthy again, was unhealthy for $was" "снова healthy, был unhealthy $was")$(imgp "$n")"
         unset 'SICK[$n]' 'SICK_PRE[$n]'; sick_save ;;
-      "") forget_health "$n" ;;      # the container is gone
+      "") forget_health "$n" ;;      # the container is gone · контейнера больше нет
     esac
   done
 }
 
-# The health of all running containers. Events can be late, missing or switched off, so we look ourselves too.
+# EN: The health of all running containers. Events can be late, missing or switched off, so we look ourselves too.
+# RU: Здоровье всех запущенных контейнеров. События могут опоздать, пропасть или быть выключены, поэтому смотрим и сами.
 health_poll() {
   local out n st img
   local -A seen=()
-  out=$("$E" ps --format '{{.Names}}|{{.Status}}|{{.Image}}' 2>/dev/null) || return 0      # no answer: nothing changes
+  # EN: no answer: nothing changes
+  # RU: нет ответа: ничего не меняется
+  out=$("$E" ps --format '{{.Names}}|{{.Status}}|{{.Image}}' 2>/dev/null) || return 0
   while IFS='|' read -r n st img; do
     skip "$n" && continue
     seen[$n]=1
@@ -281,7 +327,9 @@ say_oom() {
   add 1 "🧨 $1 — $(t "out of memory, killed" "OOM, убит по памяти")$(imgp "$1")"$'\n'"↳ $(t "memory: $E stats --no-stream $1; the limit is --memory or MemoryMax" "память: $E stats --no-stream $1; лимит - --memory или MemoryMax")"
 }
 
-on_event() {   # on_event <action> <name> <image> <exitcode> <health>
+# EN: on_event <action> <name> <image> <exitcode> <health>
+# RU: on_event <действие> <имя> <образ> <код выхода> <здоровье>
+on_event() {
   local a="$1" n="$2" img="$3" code="${4:-}" h="${5:-}"
   [[ -z "$n" ]] && return
   skip "$n" && return
@@ -298,7 +346,8 @@ on_event() {   # on_event <action> <name> <image> <exitcode> <health>
       fi ;;
     die|died)
       DOWN[$n]="${code:-0}"; set_health "$n" ""
-      # Podman has no "oom" event, the container just dies with 137
+      # EN: Podman has no "oom" event, the container just dies with 137
+      # RU: В Podman нет события "oom", контейнер просто завершается с кодом 137
       if [[ "$E" == podman && "$code" == 137 && "$(podman inspect -f '{{.State.OOMKilled}}' "$n" 2>/dev/null)" == true ]]; then
         muted "$n" || say_oom "$n"
       fi
@@ -322,25 +371,32 @@ tick() {
       else say_crashed "$n" "$c" "$DEFER_SECONDS"; fi
     fi
   done
-  for n in "${!MUTED[@]}"; do      # the silence is over: say it if things are still bad
+  # EN: the silence is over: say it if things are still bad
+  # RU: молчание закончилось: сказать, если всё ещё плохо
+  for n in "${!MUTED[@]}"; do
     muted "$n" && continue
     unset 'MUTED[$n]'
     if [[ -n "${DOWN[$n]:-}" ]]; then graceful "${DOWN[$n]}" || say_crashed "$n" "${DOWN[$n]}"
-    elif [[ "${HEALTH[$n]:-}" == unhealthy ]]; then unset 'SICK[$n]'; fi      # health_due says it again
+    # EN: health_due says it again
+    # RU: health_due скажет об этом снова
+    elif [[ "${HEALTH[$n]:-}" == unhealthy ]]; then unset 'SICK[$n]'; fi
   done
   health_due
   (( ${#BUF[@]} )) && (( ts - BUF_TS >= BATCH_SECONDS )) && flush
 }
 
-finish() {   # before we exit: crashes we were still waiting for, then everything that was not sent
+# EN: before we exit: crashes we were still waiting for, then everything that was not sent
+# RU: перед выходом: падения, по которым мы ещё ждали, затем всё, что не отправлено
+finish() {
   local n
   for n in "${!PEND_TS[@]}"; do graceful "${PEND_CODE[$n]}" || say_crashed "$n" "${PEND_CODE[$n]}"; done
   PEND_TS=() TRIES=1
   flush
 }
 
-# failed Quadlet units (Podman); there are no events for them
-scan() {   # scan <report 0|1>
+# EN: failed Quadlet units (Podman); there are no events for them
+# RU: юниты Quadlet в состоянии failed (Podman); событий о них нет
+scan() {   # scan <report 0|1> · scan <сообщать 0|1>
   local report="$1" u
   local -A cur_fail=()
   if [[ "$E" == podman ]]; then
@@ -362,8 +418,10 @@ scan() {   # scan <report 0|1>
 }
 
 stream() {
-  # One filter for both engines: their JSON fields have different names. Docker mixes container labels into
-  # the attributes, so control characters are removed and the exit code must be a number.
+  # EN: One filter for both engines: their JSON fields have different names. Docker mixes container labels into
+  #   the attributes, so control characters are removed and the exit code must be a number.
+  # RU: Один фильтр для обоих движков: поля JSON у них называются по-разному. Docker смешивает метки контейнера
+  #   с атрибутами, поэтому управляющие символы убираются, а код выхода должен быть числом.
   # shellcheck disable=SC2016
   local filt='
     select(((.Type // .type // "") | ascii_downcase) == "container")
@@ -386,14 +444,15 @@ cmd_events() {
   local running total checked=0 nunh=0 unh="" n last_scan last_poll line rc a name img code h msg started boot last_boot="" last_hello=0
   local f_engine="$STATE_DIR/engine.down" f_stream="$STATE_DIR/stream.down" f_hello="$STATE_DIR/hello"
 
-  # systemd starts us again every 15 seconds, so a problem that stays is reported only once
+  # EN: systemd starts us again every 15 seconds, so a problem that stays is reported only once
+  # RU: systemd запускает нас снова каждые 15 секунд, поэтому о затянувшейся проблеме сообщаем один раз
   if ! "$E" ps -q >/dev/null 2>&1; then
     log "$E does not answer"
     [[ -e "$f_engine" ]] || { tg_send 1 "❌ $(t "$E does not answer, containers are not watched" "$E не отвечает, контейнеры без наблюдения")" && : > "$f_engine"; }
     exit 1
   fi
   started=$(now)
-  exec 3< <(stream)          # first subscribe, then look around
+  exec 3< <(stream)          # first subscribe, then look around · сначала подписаться, потом осмотреться
   running=$("$E" ps -q 2>/dev/null | wc -l)
   total=$("$E" ps -aq 2>/dev/null | wc -l)
   scan 0; sick_load; health_poll
@@ -404,14 +463,17 @@ cmd_events() {
   msg="🔔 $(t "watching ($E): $running of $total containers running, $checked with a healthcheck" "наблюдение запущено ($E): работает $running из $total контейнеров, с healthcheck $checked")"
   [[ -n "$unh" ]] && msg+=$'\n'"🤒 $(t "unhealthy now" "сейчас unhealthy") ($nunh):$unh"
   (( ${#FAILED[@]} )) && msg+=$'\n'"❌ $(t "failed now" "сейчас failed") (${#FAILED[@]}): ${!FAILED[*]}"$'\n'"↳ $(t "why: journalctl -u <unit> -n 50" "причина: journalctl -u <юнит> -n 50")"
-  # one hello per hour is enough, except after a reboot or after trouble with the engine
+  # EN: one hello per hour is enough, except after a reboot or after trouble with the engine
+  # RU: одного приветствия в час достаточно, кроме как после перезагрузки или проблем с движком
   boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
   [[ -f "$f_hello" ]] && read -r last_boot last_hello < "$f_hello"
   [[ "$last_hello" =~ ^[0-9]+$ ]] || last_hello=0
   if [[ ! -e "$f_stream" ]] && { [[ -e "$f_engine" || "$boot" != "$last_boot" ]] || (( started - last_hello > 3600 )); }; then
     add "$([[ -n "$unh" || ${#FAILED[@]} -gt 0 ]] && echo 1 || echo 0)" "$msg"
     echo "$boot $started" > "$f_hello"
-    for n in $unh; do      # this message has them already; since when is not known, it was before we started
+    # EN: this message has them already; since when is not known, it was before we started
+    # RU: они уже есть в этом сообщении; с какого времени - неизвестно, это было до нашего запуска
+    for n in $unh; do
       [[ -n "${SICK[$n]:-}" ]] || { SICK[$n]=${HEALTH_TS[$n]}; SICK_PRE[$n]=1; }
     done
     sick_save
@@ -426,7 +488,9 @@ cmd_events() {
       on_event "$a" "$name" "$img" "$code" "$h"
     else
       rc=$?
-      (( rc <= 128 )) && break      # the event stream is closed (engine restart): exit, systemd starts us again
+      # EN: the event stream is closed (engine restart): exit, systemd starts us again
+      # RU: поток событий закрыт (перезапуск движка): выходим, systemd запустит нас снова
+      (( rc <= 128 )) && break
     fi
     if (( $(now) - last_poll >= HEALTH_POLL )); then health_poll; last_poll=$(now); fi
     tick
@@ -441,17 +505,20 @@ cmd_events() {
 }
 
 # ---------------------------------------------------------------------------
-# check-updates: which images are newer in the registry
+# check-updates: which images are newer in the registry · check-updates: для каких образов в реестре есть новее
 # ---------------------------------------------------------------------------
-# Fills LIST with "container  image" lines, DIGS["container  image"] with "old|new" digests (12 characters, empty
-# if not known) and BAD with containers that could not be checked. Only LIST is compared with the last run.
+# EN: Fills LIST with "container  image" lines, DIGS["container  image"] with "old|new" digests (12 characters, empty
+#   if not known) and BAD with containers that could not be checked. Only LIST is compared with the last run.
+# RU: Заполняет LIST строками "контейнер  образ", DIGS["контейнер  образ"] - digest "старый|новый" (12 символов, пусто,
+#   если неизвестно), а BAD - контейнерами, которые не удалось проверить. С прошлым запуском сравнивается только LIST.
 declare -A DIGS=()
 updates_list() {
   local out name ref img digs line old new
   local -A remote=()
   LIST="" BAD=() DIGS=()
   if [[ "$E" == podman ]]; then
-    # only containers in systemd units with AutoUpdate=registry
+    # EN: only containers in systemd units with AutoUpdate=registry
+    # RU: только контейнеры в юнитах systemd с AutoUpdate=registry
     out=$(podman auto-update --dry-run --format json 2>"$STATE_DIR/check.err") || BAD+=(podman)
     LIST=$(jq -r '.[]? | select(.Updated == "pending") | "\(.ContainerName)  \(.Image)"' <<<"$out" 2>/dev/null | sort -u)
     (( ${#BAD[@]} )) && log "podman auto-update --dry-run: $(tail -n 3 "$STATE_DIR/check.err" | tr '\n' ' ')"
@@ -459,20 +526,24 @@ updates_list() {
       [[ -n "$line" ]] || continue
       name="${line%%  *}"; img="${line#*  }"
       old=$(podman container inspect --format '{{.ImageDigest}}' "$name" 2>/dev/null)
-      new=""      # podman does not show the new digest; skopeo can, if it is installed
+      # EN: podman does not show the new digest; skopeo can, if it is installed
+      # RU: podman не показывает новый digest; это умеет skopeo, если он установлен
+      new=""
       command -v skopeo >/dev/null && new=$(timeout 30 skopeo inspect --no-tags --format '{{.Digest}}' "docker://$img" 2>/dev/null)
       DIGS[$line]="$(short_dig "$old")|$(short_dig "$new")"
     done <<<"$LIST"
     return
   fi
-  # We compare the registry with the image the container REALLY runs on and not with the local tag.
-  # So "the new image is here, but the container was not recreated" is found too.
+  # EN: We compare the registry with the image the container REALLY runs on and not with the local tag.
+  #   So "the new image is here, but the container was not recreated" is found too.
+  # RU: Сравниваем реестр с образом, на котором контейнер ДЕЙСТВИТЕЛЬНО работает, а не с локальным тегом.
+  #   Поэтому находится и случай "новый образ уже здесь, но контейнер не пересоздан".
   while IFS= read -r name; do
     skip "$name" && continue
     IFS='|' read -r ref img < <(docker inspect -f '{{.Config.Image}}|{{.Image}}' "$name" 2>/dev/null)
-    [[ -z "$ref" || "$ref" == *@sha256:* ]] && continue      # pinned by digest
+    [[ -z "$ref" || "$ref" == *@sha256:* ]] && continue      # pinned by digest · закреплён по digest
     digs=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$img" 2>/dev/null)
-    [[ -z "$digs" ]] && continue                            # a local build
+    [[ -z "$digs" ]] && continue                            # a local build · локальная сборка
     if [[ -z "${remote[$ref]+x}" ]]; then
       remote[$ref]=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$ref" 2>/dev/null | jq -r '.digest // empty' 2>/dev/null)
     fi
@@ -490,11 +561,14 @@ cmd_check_updates() {
   [[ -f "$last_file" ]] && prev=$(<"$last_file")
   [[ -f "$ts_file" ]] && sent=$(<"$ts_file")
   [[ "$sent" =~ ^[0-9]+$ ]] || sent=0
-  if (( ${#BAD[@]} )); then          # the registry did not answer: what we knew about these containers is still true
+  # EN: the registry did not answer: what we knew about these containers is still true
+  # RU: реестр не ответил: то, что мы знали об этих контейнерах, всё ещё верно
+  if (( ${#BAD[@]} )); then
     if [[ "$E" == podman ]]; then LIST=$(printf '%s\n%s\n' "$LIST" "$prev" | sed '/^$/d' | sort -u)
     else for n in "${BAD[@]}"; do LIST=$(printf '%s\n%s\n' "$LIST" "$(grep -F "$n  " <<<"$prev" | grep "^$n  ")" | sed '/^$/d' | sort -u); done; fi
   fi
-  # each image with its digests: "web  nginx:1.27  0123456789ab → ba9876543210"
+  # EN: each image with its digests: "web  nginx:1.27  0123456789ab → ba9876543210"
+  # RU: каждый образ с его digest: "web  nginx:1.27  0123456789ab → ba9876543210"
   local shown="" line old new head cnt
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
@@ -511,7 +585,9 @@ cmd_check_updates() {
     if [[ "$E" == podman ]]; then how=$(t "to update: container-notify update" "обновить: container-notify update")
     else how=$(t "to update: docker compose pull && docker compose up -d" "обновить: docker compose pull && docker compose up -d"); fi
     how+=$'\n'"↳ $(t "I will say it again when the list changes, or in $REMIND_DAYS days" "повторю, если список изменится, или через $REMIND_DAYS дн")"
-    tg_send 0 "${head}"$'\n'"${shown}"$'\n'"↳ ${how}" || return 1   # not sent: try again next time
+    # EN: not sent: try again next time
+    # RU: не отправлено: попробуем в следующий раз
+    tg_send 0 "${head}"$'\n'"${shown}"$'\n'"↳ ${how}" || return 1
     echo "$ts" > "$ts_file"
   fi
   printf '%s' "$LIST" > "$last_file"
@@ -519,9 +595,12 @@ cmd_check_updates() {
 }
 
 # ---------------------------------------------------------------------------
-# update: podman auto-update with a report (podman itself rolls back if a new container does not start)
+# EN: update: podman auto-update with a report (podman itself rolls back if a new container does not start)
+# RU: update: podman auto-update с отчётом (podman сам откатывает, если новый контейнер не запустился)
 # ---------------------------------------------------------------------------
-digests_now() {   # "name|digest" of all containers: taken before and after the update
+# EN: "name|digest" of all containers: taken before and after the update
+# RU: "имя|digest" всех контейнеров: снимается до и после обновления
+digests_now() {
   local names
   names=$(podman ps -a --format '{{.Names}}' 2>/dev/null) || return 0
   [[ -n "$names" ]] || return 0
@@ -529,8 +608,10 @@ digests_now() {   # "name|digest" of all containers: taken before and after the 
   podman container inspect --format '{{.Name}}|{{.ImageDigest}}' $names 2>/dev/null
 }
 
-# The report goes to stdout too: one ✅ / ↩️ / ❌ line per container, so scripts can count them.
-# The hint lines start with ↳ and never have these marks.
+# EN: The report goes to stdout too: one ✅ / ↩️ / ❌ line per container, so scripts can count them.
+#   The hint lines start with ↳ and never have these marks.
+# RU: Отчёт идёт и в stdout: одна строка ✅ / ↩️ / ❌ на контейнер, чтобы скрипты могли их посчитать.
+#   Строки подсказок начинаются с ↳ и никогда не содержат этих знаков.
 cmd_update() {
   if [[ -n "${PRE_UPDATE_HOOK:-}" ]]; then
     echo "==> PRE_UPDATE_HOOK: ${PRE_UPDATE_HOOK}"
@@ -579,7 +660,9 @@ cmd_update() {
   head="⬆️ $(t "image update: updated $ok, rolled back $rb, failed $err (of $total with auto-update)" "обновление образов: обновлено $ok, откатов $rb, ошибок $err (с автообновлением $total)")"
   tg_send "$([[ $rc -ne 0 || $rb -gt 0 || $err -gt 0 ]] && echo 1 || echo 0)" "${head}"$'\n'"${lines}"
   echo "$lines"
-  rm -f "$STATE_DIR/updates.last"   # the next check-updates starts from scratch
+  # EN: the next check-updates starts from scratch
+  # RU: следующий check-updates начнёт с чистого листа
+  rm -f "$STATE_DIR/updates.last"
   return "$rc"
 }
 
