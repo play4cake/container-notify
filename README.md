@@ -129,10 +129,10 @@ Containers pinned by digest and local builds are skipped.
 Events work for all rootful containers. New image checks use `podman auto-update`, so they cover containers that run as systemd units and have `AutoUpdate=registry` in the Quadlet file.
 
 ```sh
-sudo container-notify update     # update now, with a report: ✅ updated, ↩️ rolled back, ❌ failed
+sudo container-notify update
 ```
 
-The report starts with the totals (`updated 1, rolled back 0, failed 0`) and shows the old and the new digest of each updated container. The 🆕 message shows them too; with Podman the new digest needs `skopeo`, without it the line says `→ new`.
+This updates the images now and sends a report: ✅ updated, ↩️ rolled back, ❌ failed. The report starts with the totals (`updated 1, rolled back 0, failed 0`) and shows the old and the new digest of each updated container. The 🆕 message shows them too; with Podman the new digest needs `skopeo`, without it the line says `→ new`.
 
 <p align="center"><img src="docs/terminal-update.png" alt="Terminal: check-updates finds two newer images, update runs the hook, updates one container and rolls the other back" width="90%"><br><sub><code>check-updates</code>, then <code>update</code> with a hook: one container is updated, the other one is rolled back by Podman. Example data.</sub></p>
 
@@ -169,19 +169,26 @@ Everything is in `/etc/container-notify.env`. After a change: `sudo systemctl re
 | `ENGINE` | chosen by the installer | `docker` or `podman`, one per host |
 | `PRE_UPDATE_HOOK` | | command before `container-notify update` |
 
-**Optional alert gateway.** If `/usr/local/sbin/tv-send` and a non-empty `/etc/telegram-visord.env` exist, messages go through that client instead (`tv-send -s "container-notify 1.3.0" -l warn|info`, HTML text on stdin): your gateway queues them and adds its own footer. If `tv-send` fails, the message goes straight to Telegram as usual. Without these files nothing changes, and you need nothing of this.
+**Optional alert gateway.** If `/usr/local/sbin/tv-send` and a non-empty `/etc/telegram-visord.env` exist, messages go through that client instead (`tv-send -s "container-notify 1.3.0" -l warn|info`, HTML text on stdin): your gateway queues them and adds its own footer. If `tv-send` fails, the message goes straight to Telegram as usual. Without these files messages go straight to Telegram.
 
 <a id="en-commands"></a>
 ## 🛠️ Commands
 
 ```sh
-sudo container-notify test              # test message
-sudo container-notify check-updates     # look for new images now
-sudo container-notify update            # Podman only
-container-notify --version              # no root needed
-journalctl -u container-notify-events -f
+sudo container-notify test
+sudo container-notify check-updates
+sudo container-notify update
+container-notify --version
 systemctl list-timers container-notify-updates
+journalctl -u container-notify-events -f
 ```
+
+- `test`: send a test message.
+- `check-updates`: look for new images now.
+- `update`: update the images now, Podman only.
+- `--version`: print the version, no root needed.
+- `systemctl list-timers`: when the next daily check runs.
+- `journalctl`: follow the log of the service.
 
 <a id="en-safety"></a>
 ## 🔒 Safety
@@ -195,9 +202,16 @@ systemctl list-timers container-notify-updates
 <a id="en-remove"></a>
 ## 🧹 Update and remove
 
+Update. Your settings stay:
+
 ```sh
-git pull && sudo ./install.sh     # update, your settings stay
-sudo ./install.sh --uninstall     # remove, only /etc/container-notify.env stays
+git pull && sudo ./install.sh
+```
+
+Remove. Only `/etc/container-notify.env` stays:
+
+```sh
+sudo ./install.sh --uninstall
 ```
 
 <a id="en-problems"></a>
@@ -229,7 +243,7 @@ Found a bug? Open an [issue](https://github.com/play4cake/container-notify/issue
 
 | | |
 |---|---|
-| 👀 **Следит** | падения, перезапуски, нехватка памяти, здоровье, упавшие Quadlet-юниты; раз в день — новые образы |
+| 👀 **Следит** | падения, перезапуски, нехватка памяти, здоровье, упавшие Quadlet-юниты; раз в день новые образы |
 | 🐳 **Движок** | Docker или Podman, один на хост, контейнеры от root |
 | ⚙️ **Работает как** | служба systemd от root и ежедневный таймер на хосте, не в контейнере |
 | 💬 **Пишет** | в ваш чат Telegram, по-русски или по-английски; по желанию через ваш шлюз алертов |
@@ -316,10 +330,10 @@ docker compose pull && docker compose up -d
 События приходят по всем контейнерам root. Новые образы проверяет `podman auto-update`, поэтому они видны для контейнеров, которые запущены как юниты systemd и имеют `AutoUpdate=registry` в Quadlet-файле.
 
 ```sh
-sudo container-notify update     # обновить сейчас, с отчётом: ✅ обновлён, ↩️ откат, ❌ ошибка
+sudo container-notify update
 ```
 
-Отчёт начинается с итога (`обновлено 1, откатов 0, ошибок 0`), у каждого обновлённого контейнера есть старый и новый digest. В сообщении 🆕 они тоже есть; с Podman для нового digest нужен `skopeo`, без него в строке будет `→ новый`.
+Команда обновляет образы сейчас и присылает отчёт: ✅ обновлён, ↩️ откат, ❌ ошибка. Отчёт начинается с итога (`обновлено 1, откатов 0, ошибок 0`), у каждого обновлённого контейнера есть старый и новый digest. В сообщении 🆕 они тоже есть; с Podman для нового digest нужен `skopeo`, без него в строке будет `→ новый`.
 
 <p align="center"><img src="docs/terminal-update.png" alt="Терминал: check-updates находит два новых образа, update запускает хук, обновляет один контейнер и откатывает другой" width="90%"><br><sub><code>check-updates</code>, потом <code>update</code> с хуком: один контейнер обновлён, второй Podman откатил (<code>UI_LANG=en</code>). Данные вымышленные.</sub></p>
 
@@ -356,19 +370,26 @@ sudo ./install.sh --auto-update
 | `ENGINE` | выбирает установщик | `docker` или `podman`, один на хост |
 | `PRE_UPDATE_HOOK` | | команда перед `container-notify update` |
 
-**Шлюз алертов, по желанию.** Если есть `/usr/local/sbin/tv-send` и непустой `/etc/telegram-visord.env`, сообщения уходят через этот клиент (`tv-send -s "container-notify 1.3.0" -l warn|info`, HTML на stdin): очередь и подпись берёт на себя ваш шлюз. Если `tv-send` не справился, сообщение уходит напрямую в Telegram, как обычно. Без этих файлов ничего не меняется, и ничего из этого вам не нужно.
+**Шлюз алертов, по желанию.** Если есть `/usr/local/sbin/tv-send` и непустой `/etc/telegram-visord.env`, сообщения уходят через этот клиент (`tv-send -s "container-notify 1.3.0" -l warn|info`, HTML на stdin): очередь и подпись берёт на себя ваш шлюз. Если `tv-send` не справился, сообщение уходит напрямую в Telegram, как обычно. Без этих файлов сообщения уходят сразу в Telegram.
 
 <a id="ru-commands"></a>
 ## 🛠️ Команды
 
 ```sh
-sudo container-notify test              # тестовое сообщение
-sudo container-notify check-updates     # проверить новые образы сейчас
-sudo container-notify update            # только Podman
-container-notify --version              # root не нужен
-journalctl -u container-notify-events -f
+sudo container-notify test
+sudo container-notify check-updates
+sudo container-notify update
+container-notify --version
 systemctl list-timers container-notify-updates
+journalctl -u container-notify-events -f
 ```
+
+- `test`: отправить тестовое сообщение.
+- `check-updates`: проверить новые образы сейчас.
+- `update`: обновить образы сейчас, только для Podman.
+- `--version`: показать версию, root не нужен.
+- `systemctl list-timers`: когда будет следующая ежедневная проверка.
+- `journalctl`: следить за журналом службы.
 
 <a id="ru-safety"></a>
 ## 🔒 Безопасность
@@ -382,9 +403,16 @@ systemctl list-timers container-notify-updates
 <a id="ru-remove"></a>
 ## 🧹 Обновить и удалить
 
+Обновить. Настройки останутся:
+
 ```sh
-git pull && sudo ./install.sh     # обновить, настройки останутся
-sudo ./install.sh --uninstall     # удалить, останется только /etc/container-notify.env
+git pull && sudo ./install.sh
+```
+
+Удалить. Останется только `/etc/container-notify.env`:
+
+```sh
+sudo ./install.sh --uninstall
 ```
 
 <a id="ru-problems"></a>

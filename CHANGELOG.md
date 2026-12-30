@@ -3,6 +3,7 @@
 ## Unreleased
 
 - README: a short overview, new pictures (chats, terminals, a diagram) and one row of badges.
+- README: the English and Russian parts now say the same, explanations moved out of the code blocks; documentation only.
 
 ## 1.3.0 — 2026-12-28
 
